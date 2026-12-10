@@ -1,5 +1,6 @@
 package ru.wildberries.pub.analytics.sdk.demo.core.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilterChip
@@ -77,6 +79,7 @@ fun LogItemRow(
     expanded: Boolean,
     onToggle: () -> Unit,
     glyphColor: Color = MaterialTheme.colorScheme.onSurface,
+    glyphBackground: Color? = null,
 ) {
     Column(
         modifier = Modifier
@@ -86,7 +89,10 @@ fun LogItemRow(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MonoText(prefix, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            MonoText(glyph, color = glyphColor)
+            val glyphModifier = glyphBackground
+                ?.let { Modifier.background(it, RoundedCornerShape(2.dp)).padding(horizontal = 2.dp) }
+                ?: Modifier
+            MonoText(glyph, color = glyphColor, modifier = glyphModifier)
             MonoText(text + if (attributes.isNotEmpty() && !expanded) " ▸" else "")
         }
         if (expanded) {

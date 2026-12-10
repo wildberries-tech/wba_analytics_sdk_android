@@ -65,6 +65,8 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.core)
     implementation(project(":library"))
+    implementation(project(":splitter"))
+    implementation(project(":deviceid"))
     coreLibraryDesugaring(libs.android.desugaring)
 
     debugImplementation("com.github.chuckerteam.chucker:library:4.0.0")
@@ -78,5 +80,6 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.kotest.assertions.core)
+    testImplementation(libs.mockk)
     testRuntimeOnly(libs.junit.platform.launcher)
 }

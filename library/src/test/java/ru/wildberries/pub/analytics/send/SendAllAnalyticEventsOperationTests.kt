@@ -1,6 +1,9 @@
 package ru.wildberries.pub.analytics.send
 
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
@@ -15,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.Headers
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import ru.wildberries.pub.analytics.LogLevel
 import ru.wildberries.pub.analytics.NoOpWBAnalytics2Logger
 import ru.wildberries.pub.analytics.TestTransactionRunner
 import ru.wildberries.pub.analytics.api.BatchModel
@@ -37,6 +41,7 @@ import ru.wildberries.pub.analytics.testEndpointRouter
 import ru.wildberries.pub.analytics.transport.CustomHeadersRepositoryImpl
 import ru.wildberries.pub.analytics.transport.Transport
 import ru.wildberries.pub.analytics.utils.EventsFactory
+import ru.wildberries.pub.analytics.utils.TestLogger
 import java.io.IOException
 import kotlin.time.Duration
 
@@ -184,6 +189,50 @@ internal class SendAllAnalyticEventsOperationTests {
     }
 
     @Test
+    fun oomProducesTwoFatalsByDesign() = runTest {
+        val logger = TestLogger(logLevel = LogLevel.FATAL)
+        val sentBatch = slot<BatchModel>()
+        val oomTransport = mockk<Transport> {
+            coEvery { send<BatchModel>(any(), capture(sentBatch), any(), any()) } throws OutOfMemoryError()
+        }
+        val repository = InMemoryEventsRepository()
+        repository.addEvents(EventsFactory.createEntities(count = 1, apiUrl = apiData.apiUrl, apiKey = apiData.apiKey))
+        val spiedBatchRepository = BatchRepositoryImpl(
+            metadataCollector = metadataCollector,
+            sentInfoDao = InMemorySentInfoDao(),
+            eventsRepository = repository,
+            transactionRunner = transactionRunner,
+            log = logger,
+        ).let(::spyk)
+        val operation = SendAllAnalyticEventsOperation(
+            eventsRepository = repository,
+            batchRepository = spiedBatchRepository,
+            configRepository = configRepository,
+            log = logger,
+            customHeadersRepository = customHeadersRepository,
+            queueEvictionReporter = queueEvictionReporter,
+            diagnostics = diagnostics,
+            endpointRouter = testEndpointRouter(),
+        )
+        configRepository.updateConfig { copy(transport = oomTransport) }
+
+        operation.execute()
+
+        val batchNumber = sentBatch.captured.meta.batchNumber.toString()
+        logger.fatals shouldHaveSize 2
+        val (detailError, detailDetails) = logger.fatals.single { "heaviest" in it.second }
+        val (batchError, batchDetails) = logger.fatals.single { "heaviest" !in it.second }
+        detailError.shouldBeInstanceOf<OutOfMemoryError>()
+        detailDetails.keys shouldContainAll listOf("count", "heaviest", "heaviestSize", "batchNumber", "attempt")
+        batchError.message shouldBe "Critical failure in batch $batchNumber"
+        batchDetails.keys shouldContainAll listOf("batchNumber", "eventsCount", "batchSize")
+        detailDetails["batchNumber"] shouldBe batchNumber
+        batchDetails["batchNumber"] shouldBe batchNumber
+        coVerify(exactly = 1) { spiedBatchRepository.dropBatch(any()) }
+        logger.errors.shouldBeEmpty()
+    }
+
+    @Test
     fun sendsApiKeyHeaderWhenNoCustomHeaders() = runTest {
         val headersSlot = slot<Headers>()
         coEvery {
@@ -326,7 +375,10 @@ internal class SendAllAnalyticEventsOperationTests {
             diagnostics.report(
                 marker = DiagnosticMarker.SEND_FAILED,
                 message = any(),
-                attributes = match { it["code"] == "429" && it["attempts"] == "3" && it["events"] == "1" },
+                attributesProvider = match {
+                    val attributes = it()
+                    attributes["code"] == "429" && attributes["attempts"] == "3" && attributes["events"] == "1"
+                },
                 throwable = ofType<HttpStatusException>(),
             )
         }
@@ -385,7 +437,12 @@ internal class SendAllAnalyticEventsOperationTests {
             diagnostics.report(
                 marker = DiagnosticMarker.SEND_FAILED,
                 message = any(),
-                attributes = match { "code" !in it && it["exception"] == IOException::class.java.name && it["attempts"] == "1" },
+                attributesProvider = match {
+                    val attributes = it()
+                    "code" !in attributes &&
+                        attributes["exception"] == IOException::class.java.name &&
+                        attributes["attempts"] == "1"
+                },
                 throwable = ofType<IOException>(),
             )
         }
@@ -446,7 +503,7 @@ internal class SendAllAnalyticEventsOperationTests {
             diagnostics.report(
                 marker = DiagnosticMarker.SEND_FAILED,
                 message = any(),
-                attributes = match { it["code"] == code },
+                attributesProvider = match { it()["code"] == code },
                 throwable = any(),
             )
         }

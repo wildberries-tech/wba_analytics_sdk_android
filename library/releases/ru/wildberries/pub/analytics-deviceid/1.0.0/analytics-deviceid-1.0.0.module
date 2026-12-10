@@ -1,0 +1,96 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "ru.wildberries.pub",
+    "module": "analytics-deviceid",
+    "version": "1.0.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.4.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.3.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "analytics-deviceid-1.0.0.aar",
+          "url": "analytics-deviceid-1.0.0.aar",
+          "size": 9967,
+          "sha512": "b7b002e4501ad8e2252e75688502ef9a1034810cbf4440b7a38277de040284daff9ced8a5164b02c5bb77769cf248e83351c39b43ce0399d6fc93b52e988e684",
+          "sha256": "c5f76fc3691c180051e9b964e4a9a16c733a6bbc5e0c94191819a9d504dff23a",
+          "sha1": "3ba12158d220958fe2ff7430dbf8fbe02c4e9da8",
+          "md5": "66fe4577e7971ed642201a8f0b679ef6"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.3.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "analytics-deviceid-1.0.0.aar",
+          "url": "analytics-deviceid-1.0.0.aar",
+          "size": 9967,
+          "sha512": "b7b002e4501ad8e2252e75688502ef9a1034810cbf4440b7a38277de040284daff9ced8a5164b02c5bb77769cf248e83351c39b43ce0399d6fc93b52e988e684",
+          "sha256": "c5f76fc3691c180051e9b964e4a9a16c733a6bbc5e0c94191819a9d504dff23a",
+          "sha1": "3ba12158d220958fe2ff7430dbf8fbe02c4e9da8",
+          "md5": "66fe4577e7971ed642201a8f0b679ef6"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "analytics-deviceid-1.0.0-sources.jar",
+          "url": "analytics-deviceid-1.0.0-sources.jar",
+          "size": 3904,
+          "sha512": "63a59fa19d32082283aeec33b26a64cc57b6a3b0e3c17edb9a2a339f73ee1506bd089428720937f27e186a679c559db7471d6402afa0be7123fa5a3df8adada0",
+          "sha256": "f73cbc76d3c6d9c368f4988271166de7f82158b707eecf9a670e3fde7f2636fa",
+          "sha1": "78e47e20eb353bffe646704a53c235b5f61e1b17",
+          "md5": "7bbe5af77d6309c30653907ee7f54f73"
+        }
+      ]
+    }
+  ]
+}

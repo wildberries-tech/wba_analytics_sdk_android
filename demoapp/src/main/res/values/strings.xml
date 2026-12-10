@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">WBA2 Demo</string>
 
     <string name="label_max_events_in_batch">Max events in batch (%d..%d)</string>
@@ -118,6 +118,7 @@
     <string name="home_badge_periodic">⟳ %d с</string>
     <string name="home_link_events">События</string>
     <string name="home_link_config">Конфиг SDK</string>
+    <string name="home_link_splitter">Splitter</string>
     <string name="home_send_event">Отправить событие</string>
     <string name="on">вкл</string>
     <string name="off">выкл</string>
@@ -127,6 +128,9 @@
     <string name="config_apply">Применить</string>
     <string name="config_error_range">Допустимо %1$d..%2$d</string>
     <string name="config_applied">Конфиг применён</string>
+    <string name="label_external_logger">Внешний логгер</string>
+    <string name="label_external_logger_hint">SDK пишет в Logcat (тег WBA2), уровень берётся из log.tag.WBA2. После перезапуска процесса снова вкл.</string>
+    <string name="label_platform_log_level_hint">Уровень задаётся log.tag.WBA2 и применяется без рестарта. OFF — только для внешнего логгера.</string>
     <string name="endpoint_title">Endpoint</string>
     <string name="endpoint_preset">a.wb.ru / afb.wb.ru</string>
     <string name="endpoint_now_main">Сейчас: основной</string>
@@ -135,6 +139,15 @@
     <string name="endpoint_applied">Endpoint применён</string>
     <string name="diag_all">Все</string>
     <string name="diag_sdk">wba_*</string>
+    <string name="diag_log_level">Уровень логов</string>
+    <string name="diag_log_hint">Логирование</string>
+    <string name="diag_log_hint_logcat">Только Logcat · внешний логгер выкл</string>
+    <string name="diag_log_debug">DEBUG</string>
+    <string name="diag_log_info">INFO</string>
+    <string name="diag_log_warn">WARN</string>
+    <string name="diag_log_error">ERROR</string>
+    <string name="diag_log_fatal">FATAL</string>
+    <string name="diag_log_exception">EXCEPTION</string>
     <string name="qa_hub_title">QA</string>
     <string name="qa_suite_fallback">Резервный домен</string>
     <string name="qa_suite_loss">Потеря событий</string>
@@ -156,4 +169,29 @@
     <string name="qa_loss_db_closed">БД SDK закрыта: события не сохраняются до перезапуска приложения.</string>
     <string name="qa_loss_status">в БД %1$s · лимит %2$s · ретраи %3$s</string>
     <string name="qa_loss_message_busy">Дождитесь окончания текущего действия.</string>
+    <string name="title_splitter">Splitter (A/B)</string>
+    <string name="splitter_api_key">API Key</string>
+    <string name="splitter_fetch_url">Fetch URL (.../v2/result)</string>
+    <string name="splitter_user_id">User ID (опционально)</string>
+    <string name="splitter_user_id_hint">Пусто — SDK подставит deviceId</string>
+    <string name="splitter_device_id">deviceId: %1$s</string>
+    <string name="splitter_wb_user_id">WB User ID (опционально)</string>
+    <string name="splitter_app_version">App Version (опционально)</string>
+    <string name="splitter_update_config">Обновить конфиг</string>
+    <string name="splitter_fetch">Запросить</string>
+    <string name="splitter_fetch_throttle_hint">Свежий кеш (1 ч, переживает рестарт) не ходит в сеть; устаревший показывается и обновляется</string>
+    <string name="splitter_check_title">Проверить ключ</string>
+    <string name="splitter_check_type">Type (common)</string>
+    <string name="splitter_check_key_label">Key (ab_sdk)</string>
+    <string name="splitter_check_button">Проверить ключ</string>
+    <string name="splitter_result">Свойства</string>
+    <string name="splitter_error">Ошибка: %s</string>
+    <string name="splitter_fetch_error_unauthorized">Неверный API-ключ</string>
+    <string name="splitter_fetch_error_http">HTTP %1$d</string>
+    <string name="splitter_fetch_error_invalid_response">Некорректный ответ сервера</string>
+    <string name="splitter_fetch_error_network">Сеть</string>
+    <string name="splitter_status_ready">Инстанс готов</string>
+    <string name="splitter_status_loading">Загрузка…</string>
+    <string name="splitter_status_refreshed">Обновлено</string>
+    <string name="splitter_status_fresh_cache">Кеш свежий</string>
 </resources>

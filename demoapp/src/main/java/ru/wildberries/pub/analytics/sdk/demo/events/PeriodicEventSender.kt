@@ -1,6 +1,7 @@
 package ru.wildberries.pub.analytics.sdk.demo.events
 
 import android.util.Log
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -14,12 +15,12 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import ru.wildberries.pub.analytics.sdk.demo.core.DEMO_LOG_TAG
 import ru.wildberries.pub.analytics.sdk.demo.sdk.AnalyticsRepository
-import kotlin.time.Duration.Companion.seconds
 
 /** Отправка текущего шаблона события с интервалом, пока приложение в фоне; живёт вне экранов. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class PeriodicLogger(
+class PeriodicEventSender(
     private val repository: () -> AnalyticsRepository,
     background: BackgroundStateProvider,
     scope: CoroutineScope,
@@ -40,9 +41,7 @@ class PeriodicLogger(
         while (true) {
             delay(intervalSeconds.seconds)
             val repository = repository()
-            repository.logEvents(repository.eventsConfig).onFailure { Log.e(TAG, "Failed to log periodic background event", it) }
+            repository.logEvents(repository.eventsConfig).onFailure { Log.e(DEMO_LOG_TAG, "Failed to log periodic background event", it) }
         }
     }
 }
-
-private const val TAG = "WBA2"

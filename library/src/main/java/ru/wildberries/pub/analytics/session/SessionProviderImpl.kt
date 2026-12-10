@@ -3,7 +3,7 @@ package ru.wildberries.pub.analytics.session
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import ru.wildberries.pub.analytics.util.IdGenerator
+import ru.wildberries.pub.analytics.device.IdGenerator
 import ru.wildberries.pub.analytics.util.ProcessForegroundDataProvider
 import java.util.UUID
 

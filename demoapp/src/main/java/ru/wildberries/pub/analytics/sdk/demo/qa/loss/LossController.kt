@@ -2,6 +2,7 @@ package ru.wildberries.pub.analytics.sdk.demo.qa.loss
 
 import android.util.Log
 import androidx.annotation.StringRes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,13 +13,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import ru.wildberries.pub.analytics.sdk.demo.R
+import ru.wildberries.pub.analytics.sdk.demo.core.DEMO_LOG_TAG
 import ru.wildberries.pub.analytics.sdk.demo.qa.PendingRun
 import ru.wildberries.pub.analytics.sdk.demo.qa.QaSuite
 import ru.wildberries.pub.analytics.sdk.demo.qa.RunTracker
 import ru.wildberries.pub.analytics.sdk.demo.sdk.AnalyticsRepository
 import ru.wildberries.pub.analytics.sdk.demo.sdk.QueueStats
 import ru.wildberries.pub.analytics.sdk.demo.sdk.TransportMode
-import kotlin.time.Duration.Companion.seconds
 
 /** Набор «Потеря событий»: сценарии выполняются в текущем процессе через мок-транспорт и flood. */
 class LossController(
@@ -64,7 +65,7 @@ class LossController(
     }
 
     fun setTransport(mode: TransportMode) {
-        repository().setTransportMode(mode).onFailure { Log.e(TAG, "Failed to set transport mode", it) }
+        repository().setTransportMode(mode).onFailure { Log.e(DEMO_LOG_TAG, "Failed to set transport mode", it) }
     }
 
     fun drain() = launchExclusive {
@@ -136,12 +137,12 @@ class LossController(
                 maxEventsInCache = maxEventsInCache ?: current.maxEventsInCache,
                 isRetryEnabled = isRetryEnabled ?: current.isRetryEnabled,
             )
-        ).onFailure { Log.e(TAG, "Failed to update SDK settings", it) }
+        ).onFailure { Log.e(DEMO_LOG_TAG, "Failed to update SDK settings", it) }
             .fold(onSuccess = { null }, onFailure = { R.string.qa_loss_message_failed })
     }
 
     private suspend fun flood(count: Int) {
-        repository().logFlood(count).onFailure { Log.e(TAG, "Flood failed", it) }
+        repository().logFlood(count).onFailure { Log.e(DEMO_LOG_TAG, "Flood failed", it) }
     }
 
     private fun launchExclusive(block: suspend () -> Unit) {
@@ -151,7 +152,7 @@ class LossController(
         }
         scope.launch {
             runCatching { block() }.onFailure {
-                Log.e(TAG, "Loss QA action failed", it)
+                Log.e(DEMO_LOG_TAG, "Loss QA action failed", it)
                 _message.value = R.string.qa_loss_message_failed
             }
             _isBusy.value = false
@@ -161,7 +162,6 @@ class LossController(
 
 const val DEFAULT_FLOOD_COUNT = 200
 const val MAX_FLOOD_COUNT = 20_000
-private const val TAG = "WBA2"
 private const val MORE_EVENTS = 5
 private const val EVICTION_LIMIT = 50
 private const val EVICTION_FLOOD_COUNT = 200

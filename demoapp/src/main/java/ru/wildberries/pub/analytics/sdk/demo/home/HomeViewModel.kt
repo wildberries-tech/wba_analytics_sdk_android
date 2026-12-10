@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import ru.wildberries.pub.analytics.sdk.demo.core.DEMO_LOG_TAG
 import ru.wildberries.pub.analytics.sdk.demo.core.LogEntry
 import ru.wildberries.pub.analytics.sdk.demo.core.RequestRecord
 import ru.wildberries.pub.analytics.sdk.demo.core.markerCounts
@@ -67,11 +68,10 @@ class HomeViewModel(
     fun onSendEvent() {
         viewModelScope.launch {
             isSending.value = true
-            repository.logEvents(repository.eventsConfig).onFailure { Log.e(TAG, "Failed to log events", it) }
+            repository.logEvents(repository.eventsConfig).onFailure { Log.e(DEMO_LOG_TAG, "Failed to log events", it) }
             isSending.value = false
         }
     }
 }
 
-private const val TAG = "WBA2"
 private const val STOP_TIMEOUT_MILLIS = 5_000L

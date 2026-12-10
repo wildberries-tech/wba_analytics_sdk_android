@@ -216,7 +216,7 @@ internal class SendAllAnalyticEventsOperationFallbackTests {
             diagnostics.report(
                 marker = DiagnosticMarker.ENDPOINT_FALLBACK,
                 message = any(),
-                attributes = match(attributes),
+                attributesProvider = match { attributes(it()) },
                 throwable = any(),
             )
         }
@@ -232,7 +232,7 @@ internal class SendAllAnalyticEventsOperationFallbackTests {
             diagnostics.report(
                 marker = DiagnosticMarker.SEND_FAILED,
                 message = any(),
-                attributes = match(attributes),
+                attributesProvider = match { attributes(it()) },
                 throwable = any(),
             )
         }

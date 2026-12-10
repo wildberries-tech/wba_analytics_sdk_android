@@ -30,9 +30,9 @@ internal class EndpointFallbackReporterTest {
         reporter.report(switch)
 
         // then
-        val attributes = slot<Map<String, String>>()
+        val attributes = slot<() -> Map<String, String>>()
         verify { diagnostics.report(DiagnosticMarker.ENDPOINT_FALLBACK, any(), capture(attributes), switch.cause) }
-        attributes.captured shouldBe mapOf(
+        attributes.captured() shouldBe mapOf(
             "primary_host" to "a.wb.ru",
             "fallback_host" to "afb.wb.ru",
             "code" to "503",

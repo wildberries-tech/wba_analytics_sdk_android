@@ -1,6 +1,6 @@
 # WB Analytics 2 Android Client
 [![ru](https://img.shields.io/badge/lang-ru-green.svg)](https://github.com/wildberries-tech/wba_analytics_sdk_android/blob/develop/README.md)
-[![version](https://img.shields.io/badge/version-1.0.65-blue.svg)](./library/releases/ru/wildberries/pub/analytics/1.0.65)
+[![version](https://img.shields.io/badge/version-1.0.67-blue.svg)](./library/releases/ru/wildberries/pub/analytics/1.0.67)
 
 Android client library for Wildberries analytics.
 
@@ -29,23 +29,118 @@ Add the dependency to your module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("ru.wildberries.pub:analytics:1.0.65")
+    implementation("ru.wildberries.pub:analytics:1.0.67")
 }
 ```
 
 ### Option 2: Direct AAR Integration
 
 Download the `.aar` file directly from the repository:
-- [Latest Release 1.0.65](library/releases/ru/wildberries/pub/analytics/1.0.65)
+- [Latest Release 1.0.67](library/releases/ru/wildberries/pub/analytics/1.0.67)
 - [Version Archive](library/releases/ru/wildberries/pub/analytics)
 
 Place the file into your `app/libs/` directory and configure your dependency:
 
 ```kotlin
 dependencies {
-    implementation(files("libs/analytics-1.0.65.aar"))
+    implementation(files("libs/analytics-1.0.67.aar"))
 }
 ```
+
+## Splitter SDK (`ru.wildberries.pub:splitter`)
+
+A/B experiments are shipped as a separate artifact, `ru.wildberries.pub:splitter`, with its own
+version. It is published to the same Maven repository as `analytics`, so the repository setup from
+"Adding the Library" above applies to it as well. Then add the dependency:
+
+```kotlin
+dependencies {
+    implementation("ru.wildberries.pub:splitter:1.0.0")
+}
+```
+
+`splitter` and `analytics` can coexist in one build: their namespaces differ, the AARs ship no
+resources, their Android components do not overlap, and the shared
+`ru.wildberries.pub:analytics-deviceid` and OkHttp 4.12 are resolved to a single version by Gradle. If only `splitter` is used,
+`analytics-deviceid` arrives transitively — no separate dependency is needed.
+
+The local version comes from the `wb.splitter.version` property (currently `1.0.0`). Publishing is done
+by `:splitter:publishReleasePublicationToPublicRepository` into `library/releases`.
+Details: [docs/subsystems/splitter.md](docs/subsystems/splitter.md).
+
+Only HTTP API v2 is supported: `GET /v2/result` with a single `X-API-KEY`. `fetchUrl` is required
+(a full URL with the `/v2/result` path). The top-level `WBSplitter(...)` throws
+`SplitterConfigException` (an `IllegalArgumentException` subtype) synchronously with a `ConfigError`
+code: `API_KEY_BLANK`, `API_KEY_UNSAFE`, `USER_ID_BLANK`, `USER_ID_UNSAFE`, `WB_USER_ID_UNSAFE`,
+`APP_VERSION_UNSAFE`, `FETCH_URL_INVALID`, `FETCH_URL_WRONG_PATH`; the message never contains field
+values. There is no default environment: two services mean two instances.
+
+`apiKey` is a single key sent verbatim; `userId` maps to `X-USER-ID` and is optional (`null` -> the
+shared device id, an explicit empty string -> `USER_ID_BLANK`); `wbUserId` maps to `X-WB-USER-ID` +
+`X-USERID` (both or neither); `appVersion` is `X-APP-VERSION` verbatim. `SITE-LOCALE` is
+`Locale.getDefault().language` in lowercase (`ru`) — a language, not a country; `X-CLIENT-ID` and
+`Wb-AppVersion` are not sent.
+
+`requestPropertiesFetch(): Long` starts a background fetch; it does not wait and never throws. A fresh
+cache (TTL 1 hour) skips the network. It returns the `attempt` id: a concurrent call for the same
+identity joins the in-flight attempt and returns the same id; a new fetch gets the next `attempt`
+(starting at 1, monotonic). `observeFetchState(): StateFlow<SplitterFetchState>` emits `Idle` /
+`Loading(attempt)` / `Done(attempt, result)`, where `result` is `Success(refreshed = true)` (200/204),
+`SkippedFreshCache` (TTL) or `Failure(Unauthorized|Http(code)|InvalidResponse|Network)`. `.value` is
+available without subscribing, and the `attempt` in the value keeps repeated identical outcomes
+distinct. Room is the single source of truth: `get*`/`observe*` read it directly and an instance is
+immutable (`config` is fixed at creation).
+
+```kotlin
+val sharedPool = OkHttpClient().connectionPool           // one pool per app
+val splitter = WBSplitter(
+    context = context,
+    config = WBSplitterConfig(
+        apiKey = "key_a",                              // X-API-KEY, exactly one key
+        fetchUrl = "https://splitter.wb.ru/v2/result", // production by default
+        userId = "user-123",                           // X-USER-ID; null -> device id
+        wbUserId = wbUserId,                           // X-WB-USER-ID + X-USERID (optional)
+        appVersion = "7.4.8000",                       // X-APP-VERSION (optional)
+    ),
+    withSystemLogs = true,
+    connectionPool = sharedPool,                       // optional; null -> SDK-owned pool
+)
+
+val value = splitter.getProperty("type", "key")       // raw string
+val attempt = splitter.requestPropertiesFetch()        // shared attempt id; result via observe*
+splitter.observeFetchState().collect { state -> render(state) }
+```
+
+`WBSplitter(...)` fetches when Room has no answer newer than 1 hour. `connectionPool` is host-owned
+(the SDK never closes or mutates it; `null` means a private `ConnectionPool(0, 1, NANOSECONDS)`);
+timeouts are always SDK timeouts: 40/15/15 s (connect/read/write). Changing `userId`/environment
+means a new `WBSplitter(...)`; two instances of one identity share one request and one cache.
+
+Requirements: `minSdk` >= 23 and OkHttp 4.12 via `api`; the device id arrives transitively from
+`ru.wildberries.pub:analytics-deviceid`. See [docs/subsystems/splitter.md](docs/subsystems/splitter.md)
+for the full contract.
+
+## Device ID (`ru.wildberries.pub:analytics-deviceid`)
+
+The stable device identifier is a separate artifact with its own version:
+
+```kotlin
+dependencies {
+    implementation("ru.wildberries.pub:analytics-deviceid:1.0.0")
+}
+```
+
+The local version comes from `wb.deviceid.version`; publishing is done by
+`:deviceid:publishReleasePublicationToPublicRepository` into `library/releases`. Publish it first:
+`analytics` and `splitter` POMs depend on it. `analytics` exposes it transitively (`api`, compile
+scope) and `splitter` uses `implementation` (runtime scope), so splitter-only hosts need no extra
+dependency.
+
+Public surface: `DeviceId`, the `WBDeviceInfoProvider` interface and the top-level factory
+`WBDeviceInfoProvider(context)` (a process-wide singleton). The id is stored in `SharedPreferences`
+`ru.wildberries.pub.analytics.prefs` (key `randomDeviceId`) and stays stable for existing installs;
+`isUserNew` is `true` for the whole first process after installation. Details:
+[docs/subsystems/deviceid.md](docs/subsystems/deviceid.md).
 
 ## Using the Library
 
@@ -247,6 +342,76 @@ analytics.isCollectionEnabled = false // or true
 ```kotlin
 analytics.finish()
 ```
+
+### Logging and Diagnostics
+
+The SDK reports failures and losses through `WBAnalytics2Logger`. `LogLevel` values (increasing
+verbosity): `OFF` → `FATAL` → `ERROR` → `WARN` → `INFO` → `DEBUG` — the same set as Molly, mapped 1:1.
+The channel matrix, level resolution and FATAL mechanics are described in
+[diagnostics](docs/subsystems/diagnostics.md#уровни-логирования).
+
+The built-in logger writes to Logcat with the `WBA2` tag: in debug builds it is always `DEBUG`; in
+release the level comes from `log.tag.WBA2` without rebuilding (no property means `INFO`; `S`/`SUPPRESS`
+is the only way to get `OFF`). There is no level above `DEBUG`: `V`/`VERBOSE` resolves to `DEBUG`.
+
+```bash
+adb shell setprop log.tag.WBA2 DEBUG   # verbose log, including event JSON
+adb shell setprop log.tag.WBA2 WARN    # warnings and above, no JSON
+adb shell setprop log.tag.WBA2 ASSERT  # data losses only (FATAL)
+adb shell setprop log.tag.WBA2 S       # silent (release only: debug builds are always DEBUG)
+```
+
+`F`/`ASSERT` is the practical threshold for losses: FATAL goes through `Log.println(Log.ASSERT, …)`
+(logcat prefix `F/`) and the stacktrace is embedded in the message text.
+
+A custom logger is set via `wbAnalytics2CustomLogger`; the SDK checks the level before every call:
+
+```kotlin
+wbAnalytics2CustomLogger = object : WBAnalytics2Logger {
+    override val logStrategy: LogStrategy = LogStrategy(LogLevel.WARN)
+    override fun logDebug(message: String) { Log.d("AppLogger", message) }
+    override fun logWarn(message: String) { Log.w("AppLogger", message) }
+    override fun logError(e: Error, details: Map<String, String>) { Log.e("AppLogger", "$details", e) }
+    override fun logException(e: Exception) { Log.w("AppLogger", e) }
+    // logInfo/logFatal are default methods: without overriding, logInfo is silent and logFatal delegates to logError.
+}
+```
+
+The only decision point is `logStrategy: LogStrategy` (a `fun interface` with `isLoggable(level)`);
+`logLevel` is derived from it, so overriding `logStrategy` is enough. `LogStrategy(level)` is a fixed
+threshold and `LogStrategy { level }` is evaluated per decision. Lazy `logX { }` overloads are
+`internal` and not part of the public API: gate expensive messages manually with
+`if (logStrategy.isLoggable(level))`. Channels are described in
+[public-api](docs/subsystems/public-api.md#как-работает).
+
+Source-compatibility notes when updating the SDK (binary compatibility is preserved):
+
+- A future `LogLevel` constant would break a host with an exhaustive `when (logLevel)` without `else`;
+  a 1.0.x host cannot have such a `when`, so this is a forward-looking rule.
+- Overriding the deprecated `isEnabled` produces a compiler warning; with `allWarningsAsErrors`/`-Werror`
+  the build fails. Migrate to `logStrategy`.
+- Legacy `isEnabled` semantics match 1.0.x: `true` logs everything unconditionally (ignoring
+  `log.tag.WBA2`), `false` disables logging completely. A host with `isEnabled = true` keeps receiving
+  all channel calls.
+
+### Loss Diagnostics
+
+Failures and losses arrive through the regular `WBAnalytics2Logger` methods (no new methods to
+implement): FATAL — `logFatal(e, details)` (confirmed loss), ERROR — `logError(e, details)`
+(`e.message` starts with `[wba_*]`), WARN — a single `logWarn(message)` line
+(`[wba_send_failed] … code=500, attempts=10, …`). Every record carries `sdk_version`, and a record is
+delivered only if `logLevel` reaches its level. The marker catalogue (when and which attributes) is in
+[diagnostics](docs/subsystems/diagnostics.md#каталог-маркеров).
+
+| Marker | Level |
+|---|---|
+| `wba_queue_eviction`, `wba_insert_failed` | FATAL |
+| `wba_endpoint_fallback` | ERROR |
+| `wba_send_failed`, `wba_send_loop_restarted` | WARN |
+
+The queue is cleaned after every batch send attempt, so with a healthy server events that were sent are
+not dropped. Send failures are not duplicated into `logException` per attempt — one `wba_send_failed`
+per batch outcome.
 
 ### Parameter Description
 

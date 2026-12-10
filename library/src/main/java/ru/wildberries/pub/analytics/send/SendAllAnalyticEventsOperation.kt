@@ -18,7 +18,7 @@ import ru.wildberries.pub.analytics.domain.ApiData
 import ru.wildberries.pub.analytics.domain.SendMode
 import ru.wildberries.pub.analytics.event.EventsRepository
 import ru.wildberries.pub.analytics.logDebug
-import ru.wildberries.pub.analytics.logError
+import ru.wildberries.pub.analytics.logFatal
 import ru.wildberries.pub.analytics.send.fallback.EndpointRoute
 import ru.wildberries.pub.analytics.send.fallback.EndpointRouter
 import ru.wildberries.pub.analytics.transport.CustomHeadersRepository
@@ -75,9 +75,13 @@ internal class SendAllAnalyticEventsOperation(
                 val eventIds = batch.eventIds
                 val route = endpointRouter.routeFor(batch)
                 val sendResult = sendBatch(batch, config, route)
-                if (log.isEnabled && batch.model.events.isNotEmpty()) {
-                    val eventNumber = batch.model.events.first().eventNumber
-                    log.logDebug("Sending ${eventIds.size} events ($eventNumber - ${eventNumber + eventIds.lastIndex.toULong()} event_num) with $batchNumber batch_number, ${batch.contentLength} byte size")
+                if (batch.model.events.isNotEmpty()) {
+                    log.logDebug {
+                        val eventNumber = batch.model.events.first().eventNumber
+                        val lastEventNumber = eventNumber + eventIds.lastIndex.toULong()
+                        "Sending ${eventIds.size} events ($eventNumber - $lastEventNumber event_num) " +
+                            "with $batchNumber batch_number, ${batch.contentLength} byte size"
+                    }
                 }
                 when (sendResult) {
                     // При успешной отправке обновляем данные по отправленным событиям и удаляем элементы.
@@ -89,7 +93,7 @@ internal class SendAllAnalyticEventsOperation(
 
                     // Если произошла критическая ошибка - удаляем элементы.
                     SendResult.CriticalFail -> {
-                        log.logError {
+                        log.logFatal {
                             error(Error("Critical failure in batch $batchNumber"))
                             detail("batchNumber", batchNumber.toString())
                             detail("eventsCount", eventIds.size.toString())
@@ -101,7 +105,9 @@ internal class SendAllAnalyticEventsOperation(
                     is SendResult.Fail -> diagnostics.report(
                         marker = DiagnosticMarker.SEND_FAILED,
                         message = "Batch was not sent, events are kept for the next attempt",
-                        attributes = sendFailureAttributes(sendResult.cause, sendResult.attempts, batch) + route.failureAttributes(),
+                        attributesProvider = {
+                            sendFailureAttributes(sendResult.cause, sendResult.attempts, batch) + route.failureAttributes()
+                        },
                         throwable = sendResult.cause,
                     )
                 }
@@ -153,7 +159,7 @@ internal class SendAllAnalyticEventsOperation(
                 throw e
             } catch (e: OutOfMemoryError) {
                 val (heaviestEventName, heaviestEventSize) = batchData.heaviestEvent
-                log.logError {
+                log.logFatal {
                     error(e)
                     detail("count", batch.events.size.toString())
                     detail("heaviest", heaviestEventName)

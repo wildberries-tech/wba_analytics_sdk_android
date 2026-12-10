@@ -2,20 +2,18 @@ package ru.wildberries.pub.analytics
 
 import io.kotest.core.spec.style.BehaviorSpec
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import okhttp3.Headers
-import ru.wildberries.pub.analytics.automatic.AutomaticEventsStrategy
 import ru.wildberries.pub.analytics.db.EventEntity
 import ru.wildberries.pub.analytics.event.EventsRepository
 import ru.wildberries.pub.analytics.transport.CustomHeadersRepository
 import java.time.Clock
 import java.time.ZonedDateTime
-import kotlin.time.Duration.Companion.seconds
+import ru.wildberries.pub.analytics.utils.mockLogger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Suppress("Unused")
@@ -33,23 +31,15 @@ internal class PriorityLoggingTest : BehaviorSpec({
         }
 
         val customHeadersRepository = mockk<CustomHeadersRepository>(relaxed = true)
-        val log = mockk<WBAnalytics2Logger>(relaxed = true)
-        every { log.isEnabled } returns true
+        val log = mockLogger()
 
-        val subject = WBAnalytics2Impl(
-            diagnostics = mockk(relaxed = true),
-            apiUrlProvider = { "apiUrl" },
-            apiKey = "apiKey",
-            isCollectionEnabled = true,
+        val subject = testWBAnalytics2Impl(
+            coroutineScopeFactory = coroutineScopeFactory,
             clock = clock,
             eventsRepository = repository,
             log = log,
-            coroutineScopeFactory = coroutineScopeFactory,
             customHeadersRepository = customHeadersRepository,
-            sessionProvider = mockk(relaxed = true),
             enricherRegistry = EventEnricherRegistryImpl(log = mockk(relaxed = true)),
-            automaticEventsStrategy = AutomaticEventsStrategy.DoNotTrack,
-            commonParametersGate = CommonParametersGate(emptySet(), 5.seconds, mockk(relaxed = true)),
         )
 
         When("logEvent is called") {

@@ -1,0 +1,159 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "ru.wildberries.pub",
+    "module": "splitter",
+    "version": "1.0.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.4.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "com.squareup.okhttp3",
+          "module": "okhttp",
+          "version": {
+            "requires": "4.12.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.3.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "splitter-1.0.0.aar",
+          "url": "splitter-1.0.0.aar",
+          "size": 126660,
+          "sha512": "94036cdbf9292cf97bd6639320580b72e578fd9b00c17c5586bc67de0108a9c68bb348bc30d2480bef1da4038747b653fc8b8bebce23ed1fe11403ae524adfd9",
+          "sha256": "852ba7f4dd20705fdc9e512be92c17939660379850446867769bef0489619e33",
+          "sha1": "f1f21e66c5ebd14537a655144d4ef601eac0357e",
+          "md5": "941eaec76a3c79c2965f5ca604840384"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "ru.gildor.coroutines",
+          "module": "kotlin-coroutines-okhttp",
+          "version": {
+            "requires": "1.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-json",
+          "version": {
+            "requires": "1.7.3"
+          }
+        },
+        {
+          "group": "ru.wildberries.pub",
+          "module": "analytics-deviceid",
+          "version": {
+            "requires": "1.0.0"
+          }
+        },
+        {
+          "group": "androidx.room",
+          "module": "room-runtime",
+          "version": {
+            "requires": "2.8.4"
+          }
+        },
+        {
+          "group": "androidx.room",
+          "module": "room-ktx",
+          "version": {
+            "requires": "2.8.4"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "com.squareup.okhttp3",
+          "module": "okhttp",
+          "version": {
+            "requires": "4.12.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.3.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "splitter-1.0.0.aar",
+          "url": "splitter-1.0.0.aar",
+          "size": 126660,
+          "sha512": "94036cdbf9292cf97bd6639320580b72e578fd9b00c17c5586bc67de0108a9c68bb348bc30d2480bef1da4038747b653fc8b8bebce23ed1fe11403ae524adfd9",
+          "sha256": "852ba7f4dd20705fdc9e512be92c17939660379850446867769bef0489619e33",
+          "sha1": "f1f21e66c5ebd14537a655144d4ef601eac0357e",
+          "md5": "941eaec76a3c79c2965f5ca604840384"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "splitter-1.0.0-sources.jar",
+          "url": "splitter-1.0.0-sources.jar",
+          "size": 21727,
+          "sha512": "0dea419e74300a9b73e78f21d412da682b54079128ab8a1c65df64999ac4b4a8691fbe90fed707da72af42e193d087ca9c55d26b0bbcc746f49eb87150a6ee59",
+          "sha256": "72ccdbf113efc2658aa52d9ec28b6fc41dacb4a5ea20fbb148d58e7f388fa3de",
+          "sha1": "987d73fca795d2616ae113e2d9aca67022dcfa08",
+          "md5": "9793116624b8fdfe16c72197e84097af"
+        }
+      ]
+    }
+  ]
+}

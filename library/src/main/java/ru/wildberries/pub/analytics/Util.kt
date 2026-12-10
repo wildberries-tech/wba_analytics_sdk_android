@@ -62,7 +62,9 @@ public fun WBAnalytics2(
     require(requiredCommonParameters.all { it.length in 1..MAX_COMMON_PARAMETER_KEY_LENGTH })
     val wbAnalytics2Locator = WBAnalytics2ServiceLocator.getInstance(context)
     if (!wbAnalytics2Locator.get<EndpointFallback>().register(apiKey, fallbackApiUrl)) {
-        wbAnalytics2Locator.get<WBAnalytics2Logger>().logWarn("fallbackApiUrl=$fallbackApiUrl is ignored, must be a valid https URL")
+        wbAnalytics2Locator.get<WBAnalytics2Logger>().logWarn {
+            "fallbackApiUrl=$fallbackApiUrl is ignored, must be a valid https URL"
+        }
     }
     val automaticEventsStrategy = if (enableAutomaticEvents) {
         AutomaticEventsStrategy.Track(

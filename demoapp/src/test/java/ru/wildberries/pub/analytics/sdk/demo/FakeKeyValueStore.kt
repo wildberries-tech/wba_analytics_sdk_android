@@ -1,5 +1,6 @@
 package ru.wildberries.pub.analytics.sdk.demo
 
+import ru.wildberries.pub.analytics.LogLevel
 import ru.wildberries.pub.analytics.sdk.demo.core.LogEntry
 import ru.wildberries.pub.analytics.sdk.demo.core.MarkerParser
 import ru.wildberries.pub.analytics.sdk.demo.core.RequestRecord
@@ -21,7 +22,7 @@ fun logEntry(
     id: Long = timestampMillis,
 ): LogEntry {
     val parsed = MarkerParser.parse(message, details)
-    return LogEntry(id, timestampMillis, LogEntry.Level.WARN, parsed.name, parsed.text, parsed.attributes, null)
+    return LogEntry(id, timestampMillis, LogLevel.WARN, parsed.name, parsed.text, parsed.attributes, null)
 }
 
 fun request(

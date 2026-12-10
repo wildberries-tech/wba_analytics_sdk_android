@@ -105,9 +105,9 @@ internal class EndpointRouteTest {
     }
 
     private fun reportedFallbackAttributes(): Map<String, String> {
-        val attributes = slot<Map<String, String>>()
+        val attributes = slot<() -> Map<String, String>>()
         verify(exactly = 1) { diagnostics.report(DiagnosticMarker.ENDPOINT_FALLBACK, any(), capture(attributes), any()) }
-        return attributes.captured
+        return attributes.captured()
     }
 
     private fun verifyNoFallbackReported() {

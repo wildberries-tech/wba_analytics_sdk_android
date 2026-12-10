@@ -1,13 +1,11 @@
 package ru.wildberries.pub.analytics.device
 
 import android.content.Context
-import androidx.core.content.edit
-import ru.wildberries.pub.analytics.util.IdGenerator
 import java.util.UUID
 
 internal class WBDeviceInfoProviderImpl(
     context: Context,
-    private val idGenerator: IdGenerator,
+    private val idGenerator: RandomIdGenerator,
 ) : WBDeviceInfoProvider {
 
     private val preferences = context.getSharedPreferences("ru.wildberries.pub.analytics.prefs", Context.MODE_PRIVATE)
@@ -24,7 +22,7 @@ internal class WBDeviceInfoProviderImpl(
             val randomId = createRandomId()
             id = randomId.toString()
             putIdToStorage(id)
-            deviceId = DeviceId(transformLongToShortId(randomId))
+            deviceId = deviceIdFrom(randomId)
             isUserNew = true
         }
     }
@@ -34,9 +32,7 @@ internal class WBDeviceInfoProviderImpl(
     override fun isUserNew() = isUserNew
 
     private fun putIdToStorage(id: String) {
-        preferences.edit {
-            putString("randomDeviceId", id)
-        }
+        preferences.edit().putString("randomDeviceId", id).apply()
     }
 
     private fun getIdFromStorage(): String? {
@@ -44,14 +40,10 @@ internal class WBDeviceInfoProviderImpl(
             .getString("randomDeviceId", null)
             ?.takeIf { it.isNotEmpty() }
             ?.let { UUID.fromString(it) }
-            ?.leastSignificantBits
-            ?.toULong()
-            ?.toString()
+            ?.let { deviceIdFrom(it).id }
     }
 
     private fun createRandomId(): UUID {
         return idGenerator.generateId()
     }
-
-    private fun transformLongToShortId(id: UUID) = id.leastSignificantBits.toULong().toString()
 }

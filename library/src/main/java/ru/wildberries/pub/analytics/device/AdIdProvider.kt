@@ -16,6 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import ru.wildberries.pub.analytics.CoroutineScopeFactory
 import ru.wildberries.pub.analytics.WBAnalytics2Logger
 import ru.wildberries.pub.analytics.logDebug
+import ru.wildberries.pub.analytics.logException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
@@ -92,7 +93,7 @@ internal class AdIdProvider(
                     }
                 } catch (e: Exception) {
                     log.logDebug { "Exception binding to ${config.providerType}: ${e.message}" }
-                    log.logException(e)
+                    log.logException { e }
                     connection.finalize(AdIdState.Unavailable)
                 }
             }
@@ -124,7 +125,7 @@ internal class AdIdProvider(
                     }
                 } catch (e: Exception) {
                     log.logDebug { "Error fetching from ${config.providerType}: ${e.message}" }
-                    log.logException(e)
+                    log.logException { e }
                     AdIdState.Unavailable
                 }
                 finalize(result)

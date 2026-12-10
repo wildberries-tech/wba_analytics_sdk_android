@@ -22,7 +22,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import ru.wildberries.pub.analytics.api.BatchModel
-import ru.wildberries.pub.analytics.automatic.AutomaticEventsStrategy
 import ru.wildberries.pub.analytics.batch.BatchRepositoryImpl
 import ru.wildberries.pub.analytics.batch.BatchingConfig
 import ru.wildberries.pub.analytics.config.ConfigRepositoryImpl
@@ -37,10 +36,10 @@ import ru.wildberries.pub.analytics.event.EventsRepositoryImpl
 import ru.wildberries.pub.analytics.send.SendAllAnalyticEventsOperation
 import ru.wildberries.pub.analytics.transport.CustomHeadersRepositoryImpl
 import ru.wildberries.pub.analytics.transport.Transport
-import ru.wildberries.pub.analytics.util.RandomIdGenerator
+import ru.wildberries.pub.analytics.device.RandomIdGenerator
 import java.time.Clock
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -68,20 +67,15 @@ internal class EventDeliveryEndToEndTest {
             transactionRunner = RoomTransactionRunner(db)
         )
         val diagnostics = DiagnosticsReporter(log = logger, sdkVersion = "test")
-        analytics = WBAnalytics2Impl(
-            apiUrlProvider = { "https://example.com" },
-            apiKey = "apiKey",
-            isCollectionEnabled = true,
-            clock = Clock.systemUTC(),
-            eventsRepository = eventsRepository,
-            sessionProvider = mockk(relaxed = true),
-            log = logger,
+        analytics = testWBAnalytics2Impl(
             coroutineScopeFactory = object : CoroutineScopeFactory {
                 override fun create(debugName: String) = consumerScope
             },
+            apiUrlProvider = { "https://example.com" },
+            eventsRepository = eventsRepository,
+            log = logger,
             customHeadersRepository = CustomHeadersRepositoryImpl(),
             enricherRegistry = EventEnricherRegistryImpl(logger),
-            automaticEventsStrategy = AutomaticEventsStrategy.DoNotTrack,
             commonParametersGate = CommonParametersGate(emptySet(), 5.seconds, logger),
             diagnostics = diagnostics,
         )
@@ -327,7 +321,7 @@ internal class EventDeliveryEndToEndTest {
 
     private class RecordingLogger : WBAnalytics2Logger {
         val diagnostics = mutableListOf<RecordedDiagnostic>()
-        override val isEnabled: Boolean = true
+        override val logStrategy: LogStrategy = LogStrategy(LogLevel.DEBUG)
         override fun logDebug(message: String) = Unit
         override fun logException(e: Exception) = Unit
         override fun logError(e: Error, details: Map<String, String>) {

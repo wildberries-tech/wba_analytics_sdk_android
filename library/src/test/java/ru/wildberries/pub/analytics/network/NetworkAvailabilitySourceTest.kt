@@ -16,8 +16,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
-import ru.wildberries.pub.analytics.WBAnalytics2Logger
 import kotlin.time.Duration.Companion.seconds
+import ru.wildberries.pub.analytics.utils.mockLogger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -38,9 +38,7 @@ internal class NetworkAvailabilitySourceTest {
             every { getSystemService(Context.CONNECTIVITY_SERVICE) } returns connectivityManager
         }
 
-        val log = mockk<WBAnalytics2Logger>(relaxed = true) {
-            every { isEnabled } returns true
-        }
+        val log = mockLogger()
 
         val values = mutableListOf<Boolean>()
         val job = launch { NetworkAvailabilitySource(context, log).availabilityFlow.collect { values += it } }
@@ -62,9 +60,7 @@ internal class NetworkAvailabilitySourceTest {
             every { getSystemServiceName(ConnectivityManager::class.java) } returns Context.CONNECTIVITY_SERVICE
             every { getSystemService(Context.CONNECTIVITY_SERVICE) } returns connectivityManager
         }
-        val log = mockk<WBAnalytics2Logger>(relaxed = true) {
-            every { isEnabled } returns true
-        }
+        val log = mockLogger()
 
         NetworkAvailabilitySource(context, log).availabilityFlow.first()
 

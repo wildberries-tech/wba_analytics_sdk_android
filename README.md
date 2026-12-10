@@ -1,6 +1,6 @@
 # WB Analytics 2 Android Client
 [![en](https://img.shields.io/badge/lang-en-red.svg)](https://github.com/wildberries-tech/wba_analytics_sdk_android/blob/develop/README-en.md)
-[![version](https://img.shields.io/badge/version-1.0.65-blue.svg)](./library/releases/ru/wildberries/pub/analytics/1.0.65)
+[![version](https://img.shields.io/badge/version-1.0.67-blue.svg)](./library/releases/ru/wildberries/pub/analytics/1.0.67)
 
 Клиентская андроид библиотека для Wildberries аналитики.
 
@@ -29,23 +29,116 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("ru.wildberries.pub:analytics:1.0.65")
+    implementation("ru.wildberries.pub:analytics:1.0.67")
 }
 ```
 
 ### Способ 2: Прямое подключение AAR
 
 Вы можете скачать файл `.aar` напрямую из репозитория:
-- [Актуальный релиз 1.0.65](library/releases/ru/wildberries/pub/analytics/1.0.65)
+- [Актуальный релиз 1.0.67](library/releases/ru/wildberries/pub/analytics/1.0.67)
 - [Архив версий](library/releases/ru/wildberries/pub/analytics)
 
 Поместите файл в папку `app/libs/` и добавьте зависимость:
 
 ```kotlin
 dependencies {
-    implementation(files("libs/analytics-1.0.65.aar"))
+    implementation(files("libs/analytics-1.0.67.aar"))
 }
 ```
+
+## Splitter SDK (`ru.wildberries.pub:splitter`)
+
+A/B-эксперименты — отдельный артефакт `ru.wildberries.pub:splitter` с независимой версией.
+Он публикуется в тот же Maven-репозиторий, что и `analytics`, поэтому настройка репозитория
+из раздела «Подключение библиотеки» выше подходит и для него. После этого добавьте зависимость:
+
+```kotlin
+dependencies {
+    implementation("ru.wildberries.pub:splitter:1.0.0")
+}
+```
+
+`splitter` и `analytics` можно держать в одной сборке: namespace'ы разные, ресурсов в AAR нет,
+Android-компоненты не пересекаются, а общий `ru.wildberries.pub:analytics-deviceid` и OkHttp 4.12
+Gradle сведёт к одной версии. Если подключён только `splitter`, `analytics-deviceid` придёт
+транзитивно — отдельная зависимость не нужна.
+
+Локально версия — свойство `wb.splitter.version` (сейчас `1.0.0`); публикация — задача
+`:splitter:publishReleasePublicationToPublicRepository` в `library/releases`.
+Детали — [docs/subsystems/splitter.md](docs/subsystems/splitter.md).
+
+Только HTTP API v2: `GET /v2/result`, один `X-API-KEY`. `fetchUrl` обязателен (полный URL, путь
+`/v2/result`). Top-level `WBSplitter(...)` синхронно бросает `SplitterConfigException`
+(подтип `IllegalArgumentException`) с кодом `ConfigError`: `API_KEY_BLANK`, `API_KEY_UNSAFE`,
+`USER_ID_BLANK`, `USER_ID_UNSAFE`, `WB_USER_ID_UNSAFE`, `APP_VERSION_UNSAFE`,
+`FETCH_URL_INVALID`, `FETCH_URL_WRONG_PATH`; сообщение без значений полей. Дефолта и публичных
+констант окружений нет; для двух сервисов — два экземпляра.
+
+`apiKey` — один ключ дословно; `userId` — `X-USER-ID`, опционален: `null` -> общий device id,
+явная пустая строка -> `USER_ID_BLANK`; `wbUserId` — `X-WB-USER-ID` + `X-USERID` (оба или ни одного);
+`appVersion` — `X-APP-VERSION` дословно. `SITE-LOCALE` — `Locale.getDefault().language` в lowercase
+(`ru`), это язык, не страна; `X-CLIENT-ID` и `Wb-AppVersion` не отправляются.
+
+`requestPropertiesFetch(): Long` — фоновый фетч, не ждёт и не бросает; свежий кэш (TTL 1 час)
+сеть не вызывает. Возвращает `attempt` id: параллельный вызов на ту же identity присоединяется к
+текущей попытке и возвращает тот же id, новый фетч — следующий `attempt` (с 1, монотонно).
+`observeFetchState(): StateFlow<SplitterFetchState>` отдаёт `Idle` / `Loading(attempt)` /
+`Done(attempt, result)`, где `result` — `Success(refreshed = true)` (200/204), `SkippedFreshCache`
+(TTL) или `Failure(Unauthorized|Http(code)|InvalidResponse|Network)`; `.value` доступен без подписки,
+а `attempt` в значении не даёт потерять повторные одинаковые исходы. Room — единственный источник правды:
+`get*` и `observe*` читают её напрямую, инстанс неизменяем (`config` задаётся при создании).
+
+```kotlin
+val sharedPool = OkHttpClient().connectionPool           // один пул на приложение
+val splitter = WBSplitter(
+    context = context,
+    config = WBSplitterConfig(
+        apiKey = "key_a",                              // X-API-KEY, ровно один ключ
+        fetchUrl = "https://splitter.wb.ru/v2/result", // по умолчанию прод; для стенда задать явно
+        userId = "user-123",                           // X-USER-ID; null -> device id
+        wbUserId = wbUserId,                           // X-WB-USER-ID + X-USERID (опционально)
+        appVersion = "7.4.8000",                       // X-APP-VERSION (опционально)
+    ),
+    withSystemLogs = true,
+    connectionPool = sharedPool,                       // опционально; null — свой пул SDK
+)
+
+val value = splitter.getProperty("type", "key")       // сырая строка
+val attempt = splitter.requestPropertiesFetch()        // id общей попытки; результат — через observe*
+splitter.observeFetchState().collect { state -> render(state) }
+```
+
+`WBSplitter(...)` фетчит, если в Room нет ответа свежее 1 часа. `connectionPool` — host-пул OkHttp
+(SDK не закрывает и не мутирует; `null` — свой `ConnectionPool(0, 1, NANOSECONDS)`); таймауты
+40/15/15 с (connect/read/write) всегда SDK-таймауты. Смена `userId`/окружения — новый
+`WBSplitter(...)`; два инстанса одной identity делят один запрос и видят один кэш.
+
+Требования: `minSdk` >= 23, OkHttp 4.12 через `api`; device id приходит транзитивно из
+`ru.wildberries.pub:analytics-deviceid`. Подключение и публикация — выше, полный контракт — в
+[docs/subsystems/splitter.md](docs/subsystems/splitter.md).
+
+## Device ID (`ru.wildberries.pub:analytics-deviceid`)
+
+Стабильный идентификатор устройства — отдельный артефакт с независимой версией:
+
+```kotlin
+dependencies {
+    implementation("ru.wildberries.pub:analytics-deviceid:1.0.0")
+}
+```
+
+Локально версия — свойство `wb.deviceid.version`; публикация — задача
+`:deviceid:publishReleasePublicationToPublicRepository` в `library/releases`. Публикуется первым:
+на него ссылаются POM `analytics` и `splitter`. `analytics` подключает его транзитивно
+(`api`, compile scope), `splitter` — через `implementation` (runtime scope); splitter-only хосту
+отдельная зависимость не нужна.
+
+Публичная поверхность: `DeviceId`, интерфейс `WBDeviceInfoProvider` и top-level фабрика
+`WBDeviceInfoProvider(context)` (процессный синглтон). id хранится в `SharedPreferences`
+`ru.wildberries.pub.analytics.prefs` (ключ `randomDeviceId`) и не меняется у существующих установок;
+`isUserNew` — `true` весь первый процесс после установки. Детали —
+[docs/subsystems/deviceid.md](docs/subsystems/deviceid.md).
 
 ## Использование библиотеки
 
@@ -273,23 +366,70 @@ analytics.isCollectionEnabled = false // или true
 analytics.finish()
 ```
 
+### Логирование и диагностика
+
+SDK логирует сбои и потери через `WBAnalytics2Logger`. Уровни `LogLevel` (возрастание подробности):
+`OFF` → `FATAL` → `ERROR` → `WARN` → `INFO` → `DEBUG`; тот же набор, что у Molly, маппинг 1:1.
+Матрица каналов, резолв уровня и механика FATAL — [diagnostics](docs/subsystems/diagnostics.md#уровни-логирования).
+
+Встроенный логгер пишет в Logcat с тегом `WBA2`: в debug-сборке всегда `DEBUG`, в release уровень берётся
+из `log.tag.WBA2` без пересборки (без свойства — `INFO`, раньше в release логирования не было;
+`S`/`SUPPRESS` — единственный способ `OFF`). Уровня выше `DEBUG` нет: `V`/`VERBOSE` разрешается в `DEBUG`.
+
+```bash
+adb shell setprop log.tag.WBA2 DEBUG   # подробный лог, включая JSON событий
+adb shell setprop log.tag.WBA2 WARN    # предупреждения и выше, без JSON
+adb shell setprop log.tag.WBA2 ASSERT  # только потери данных (FATAL)
+adb shell setprop log.tag.WBA2 S       # тишина (только release: в debug-сборке уровень всегда DEBUG)
+```
+
+`F`/`ASSERT` — рабочий порог для потерь: FATAL идёт через `Log.println(Log.ASSERT, …)` (logcat метка `F/`),
+stacktrace вклеен в текст сообщения.
+
+Свой логгер — `wbAnalytics2CustomLogger`; SDK спрашивает уровень перед каждым вызовом:
+
+```kotlin
+wbAnalytics2CustomLogger = object : WBAnalytics2Logger {
+    override val logStrategy: LogStrategy = LogStrategy(LogLevel.WARN)
+    override fun logDebug(message: String) { Log.d("AppLogger", message) }
+    override fun logWarn(message: String) { Log.w("AppLogger", message) }
+    override fun logError(e: Error, details: Map<String, String>) { Log.e("AppLogger", "$details", e) }
+    override fun logException(e: Exception) { Log.w("AppLogger", e) }
+    // logInfo/logFatal — default-методы: без переопределения logInfo молчит, logFatal делегирует в logError.
+}
+```
+
+Единственная точка решения «логировать или нет» — `logStrategy: LogStrategy` (`fun interface`, `isLoggable(level)`);
+`logLevel` считается из неё, поэтому переопределять нужно только `logStrategy`. `LogStrategy(level)` —
+фиксированный порог, `LogStrategy { level }` — вычисляемый на каждое решение. Ленивые перегрузки `logX { }` —
+`internal`, в публичном API их нет: дорогое сообщение гейтится вручную —
+`if (logStrategy.isLoggable(level))`. Каналы — [public-api](docs/subsystems/public-api.md#как-работает).
+
+Ломка исходников при обновлении SDK (бинарная совместимость сохраняется):
+
+- Новая константа `LogLevel` в будущем сломает исходники хоста с исчерпывающим `when (logLevel)` без `else`:
+  у хоста 1.0.x такого `when` быть не может, правило — на будущее.
+- Переопределение deprecated `isEnabled` даёт предупреждение компилятора; при `allWarningsAsErrors`/`-Werror`
+  сборка упадёт. Перейдите на `logStrategy`.
+- Семантика legacy `isEnabled` — как в 1.0.x: `true` логирует всё безусловно (без учёта `log.tag.WBA2`),
+  `false` — полное выключение. Хост с `isEnabled = true` продолжает получать все вызовы каналов.
+
 ### Диагностика потерь событий
 
-SDK сообщает о потерях и сбоях через обычные методы `WBAnalytics2Logger`, новых методов реализовывать не нужно.
-Если установлен кастомный логгер (`wbAnalytics2CustomLogger`), записи придут в него, иначе в Logcat с тегом `WBA2`.
+Сбои и потери приходят через обычные методы `WBAnalytics2Logger` (новые реализовывать не нужно): FATAL —
+`logFatal(e, details)` (подтверждённая потеря), ERROR — `logError(e, details)` (`e.message` начинается с
+`[wba_*]`), WARN — одна строка `logWarn(message)` (`[wba_send_failed] … code=500, attempts=10, …`).
+Во всех записях есть `sdk_version`; запись доходит, только если `logLevel` достигает её уровня.
+Каталог маркеров (когда, какие атрибуты) — [diagnostics](docs/subsystems/diagnostics.md#каталог-маркеров).
 
-- `ERROR` приходит в `logError(e, details)`: `e.message` начинается с маркера (`[wba_queue_eviction] …`),
-  атрибуты лежат в `details`.
-- `WARN` приходит в `logWarn(message)` одной строкой: `[wba_send_failed] … code=500, attempts=10, …`.
-- Во всех записях есть атрибут `sdk_version`. Если `isEnabled` у логгера `false`, диагностика не передаётся.
+| Маркер | Уровень |
+|---|---|
+| `wba_queue_eviction`, `wba_insert_failed` | FATAL |
+| `wba_endpoint_fallback` | ERROR |
+| `wba_send_failed`, `wba_send_loop_restarted` | WARN |
 
-| Маркер | Уровень | Когда | Атрибуты |
-|---|---|---|---|
-| `wba_queue_eviction` | ERROR | из БД удалены события сверх `maxEventsInCache`; на каждую очистку | `op_id`, `time`, `limit`, `size_before`, `size_after`, `removed`, `removed_important`, `groups` (`name:importance=count;…`, топ-20), `other_groups`, `other_count` |
-| `wba_insert_failed` | ERROR | событие не удалось сохранить в БД, оно потеряно; одна запись на тип исключения за процесс | `name`, `exception` |
-| `wba_send_failed` | WARN | батч не отправлен после всех попыток, события остаются в БД | `code` (только для HTTP-ответа), `exception`, `attempts`, `events`, `batch_number`, `batch_size`, `host`, `endpoint` (`primary`/`fallback`), `network`, `validated` |
-| `wba_endpoint_fallback` | ERROR | отправка переключена на резервный домен; один раз за процесс для хоста, в момент переключения | `primary_host`, `fallback_host`, `code`, `exception`, `attempt`, `network`, `validated`, `batch_number` |
-| `wba_send_loop_restarted` | WARN | цикл отправки упал и будет перезапущен с задержкой | `exception`, `attempt` |
+Очистка очереди — после каждой попытки отправить батч: при исправном сервере ушедшие события не удаляются.
+Ошибки отправки не дублируются в `logException` на каждую попытку — одна `wba_send_failed` на исход батча.
 
 ### Описание параметров
 

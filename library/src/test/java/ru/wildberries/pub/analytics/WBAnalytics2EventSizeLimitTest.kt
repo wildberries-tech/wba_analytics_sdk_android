@@ -1,7 +1,6 @@
 package ru.wildberries.pub.analytics
 
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
@@ -13,19 +12,16 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Test
-import ru.wildberries.pub.analytics.automatic.AutomaticEventsStrategy
 import ru.wildberries.pub.analytics.event.EventsRepository
 import java.time.Clock
 import java.time.ZonedDateTime
-import kotlin.time.Duration.Companion.seconds
+import ru.wildberries.pub.analytics.utils.mockLogger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class WBAnalytics2EventSizeLimitTest {
 
     private val repository = mockk<EventsRepository>(relaxed = true)
-    private val log = mockk<WBAnalytics2Logger>(relaxed = true) {
-        every { isEnabled } returns true
-    }
+    private val log = mockLogger()
 
     @Test
     fun oversizedEventIsDroppedAndReported() = runTest {
@@ -35,11 +31,12 @@ internal class WBAnalytics2EventSizeLimitTest {
         advanceUntilIdle()
 
         coVerify(exactly = 0) { repository.add(any()) }
-        verify(exactly = 1) { log.logError(any(), match { it["name"] == "begin_checkout" }) }
+        verify(exactly = 1) { log.logFatal(any(), match { it["name"] == "begin_checkout" }) }
+        verify(exactly = 0) { log.logError(any(), any()) }
     }
 
     @Test
-    fun repeatedOversizedEventIsReportedAsErrorOnce() = runTest {
+    fun repeatedOversizedEventIsReportedAsFatalOnce() = runTest {
         val subject = newSubject()
 
         repeat(3) {
@@ -47,7 +44,8 @@ internal class WBAnalytics2EventSizeLimitTest {
         }
         advanceUntilIdle()
 
-        verify(exactly = 1) { log.logError(any(), any()) }
+        verify(exactly = 1) { log.logFatal(any(), any()) }
+        verify(exactly = 0) { log.logError(any(), any()) }
         verify(exactly = 2) { log.logWarn(any()) }
     }
 
@@ -78,22 +76,13 @@ internal class WBAnalytics2EventSizeLimitTest {
     private fun TestScope.newSubject(): WBAnalytics2Impl {
         val zonedDateTime = ZonedDateTime.now()
         val consumerScope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
-        return WBAnalytics2Impl(
-            diagnostics = mockk(relaxed = true),
-            apiUrlProvider = { "apiUrl" },
-            apiKey = "apiKey",
-            isCollectionEnabled = true,
-            clock = Clock.fixed(zonedDateTime.toInstant(), zonedDateTime.zone),
-            eventsRepository = repository,
-            sessionProvider = mockk(relaxed = true),
-            log = log,
+        return testWBAnalytics2Impl(
             coroutineScopeFactory = object : CoroutineScopeFactory {
                 override fun create(debugName: String) = consumerScope
             },
-            customHeadersRepository = mockk(relaxed = true),
-            enricherRegistry = EventEnricherRegistryImpl(NoOpWBAnalytics2Logger),
-            automaticEventsStrategy = AutomaticEventsStrategy.DoNotTrack,
-            commonParametersGate = CommonParametersGate(emptySet(), 5.seconds, NoOpWBAnalytics2Logger),
+            clock = Clock.fixed(zonedDateTime.toInstant(), zonedDateTime.zone),
+            eventsRepository = repository,
+            log = log,
         )
     }
 

@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import ru.wildberries.pub.analytics.WBAnalytics2ServiceLocator
+import ru.wildberries.pub.analytics.sdk.demo.core.DEMO_LOG_TAG
 
 /** Чтение очереди SDK напрямую из SQLite и закрытие БД SDK для QA-сценария. */
 class SdkDatabaseInspector(private val context: Context) {
@@ -38,7 +39,7 @@ fun pollQueue(intervalMillis: Long, read: () -> QueueStats?): Flow<QueueStats?> 
     while (true) {
         runCatching(read)
             .onSuccess { emit(it) }
-            .onFailure { Log.w(TAG, "Failed to read SDK queue", it) }
+            .onFailure { Log.w(DEMO_LOG_TAG, "Failed to read SDK queue", it) }
         delay(intervalMillis)
     }
 }
@@ -48,6 +49,5 @@ data class QueueStats(
     val important: Long,
 )
 
-private const val TAG = "WBA2"
 private const val DATABASE_NAME = "ru.wildberries.pub.analytics.db"
 private const val SDK_DATABASE_CLASS = "ru.wildberries.pub.analytics.db.WBAnalytics2Database"

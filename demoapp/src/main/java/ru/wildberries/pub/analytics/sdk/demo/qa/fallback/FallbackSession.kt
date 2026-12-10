@@ -4,6 +4,7 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import ru.wildberries.pub.analytics.sdk.demo.core.DEMO_LOG_TAG
 import ru.wildberries.pub.analytics.sdk.demo.qa.PendingRun
 import ru.wildberries.pub.analytics.sdk.demo.qa.ProcessRestarter
 import ru.wildberries.pub.analytics.sdk.demo.qa.QaSuite
@@ -40,7 +41,7 @@ class FallbackSession(
     fun sendMore() {
         scope.launch {
             val repository = repository()
-            repository.logEvents(repository.eventsConfig.copy(count = QA_EVENTS)).onFailure { Log.e(TAG, "QA events failed", it) }
+            repository.logEvents(repository.eventsConfig.copy(count = QA_EVENTS)).onFailure { Log.e(DEMO_LOG_TAG, "QA events failed", it) }
         }
     }
 
@@ -56,6 +57,5 @@ class FallbackSession(
     }
 }
 
-private const val TAG = "WBA2"
 private const val ALIAS_MAIN = "main"
 private const val ALIAS_FALLBACK = "fallback"

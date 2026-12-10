@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 import ru.wildberries.pub.analytics.db.EventEntity
 import ru.wildberries.pub.analytics.db.EvictedEventsGroup
 import ru.wildberries.pub.analytics.event.EvictionResult
-import ru.wildberries.pub.analytics.util.IdGenerator
+import ru.wildberries.pub.analytics.device.IdGenerator
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -88,14 +88,14 @@ internal class QueueEvictionReporterTest {
     }
 
     private fun captureAttributes(): Map<String, String> {
-        val attributes = slot<Map<String, String>>()
+        val attributes = slot<() -> Map<String, String>>()
         verify {
             diagnosticsReporter.report(
                 marker = DiagnosticMarker.QUEUE_EVICTION,
                 message = any(),
-                attributes = capture(attributes),
+                attributesProvider = capture(attributes),
             )
         }
-        return attributes.captured
+        return attributes.captured()
     }
 }

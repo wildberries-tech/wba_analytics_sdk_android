@@ -2,8 +2,6 @@ package ru.wildberries.pub.analytics
 
 import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.shouldBe
-import io.mockk.every
-import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -12,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Test
 import ru.wildberries.pub.analytics.utils.TestLogger
+import ru.wildberries.pub.analytics.utils.mockLogger
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import kotlin.test.assertSame
@@ -150,8 +149,7 @@ internal class EventEnricherRegistryImplTest {
 
     @Test
     fun `throwing enricher is logged and does not break other enrichers`() = runTest {
-        val log = mockk<WBAnalytics2Logger>(relaxed = true)
-        every { log.isEnabled } returns true
+        val log = mockLogger()
         val subject = registry(log = log)
         subject.append { _, _ -> error("boom") }
         subject.append { _, _ -> listOf(AnalyticsField("safe", JsonPrimitive("v"))) }

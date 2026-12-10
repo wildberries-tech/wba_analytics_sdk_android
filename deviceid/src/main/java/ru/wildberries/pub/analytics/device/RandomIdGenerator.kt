@@ -1,13 +1,16 @@
-package ru.wildberries.pub.analytics.util
+package ru.wildberries.pub.analytics.device
 
+import androidx.annotation.RestrictTo
 import java.security.SecureRandom
 import java.util.UUID
 
-internal interface IdGenerator {
-    fun generateId(): UUID
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public interface IdGenerator {
+    public fun generateId(): UUID
 }
 
-internal class RandomIdGenerator : IdGenerator {
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class RandomIdGenerator : IdGenerator {
 
     override fun generateId(): UUID {
         return randomUUID()

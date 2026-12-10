@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.wildberries.pub.analytics.sdk.demo.R
 import ru.wildberries.pub.analytics.sdk.demo.config.InputValidator
+import ru.wildberries.pub.analytics.sdk.demo.core.DEMO_LOG_TAG
 import ru.wildberries.pub.analytics.sdk.demo.sdk.AnalyticsEventConfig
 import ru.wildberries.pub.analytics.sdk.demo.sdk.AnalyticsRepository
 
@@ -73,7 +74,7 @@ class EventsViewModel(
         val config = _state.value.toDomain()
         viewModelScope.launch {
             repository.logEvents(config).onFailure { e ->
-                Log.e(TAG, "Failed to log events", e)
+                Log.e(DEMO_LOG_TAG, "Failed to log events", e)
                 _state.update { it.copy(bodyError = R.string.error_invalid_json) }
             }
         }
@@ -101,5 +102,4 @@ private fun EventsUiState.toDomain() = AnalyticsEventConfig(
     periodicLoggingIntervalSeconds = periodicSeconds,
 )
 
-private const val TAG = "WBA2"
 private const val SAVE_DEBOUNCE_MILLIS = 300L

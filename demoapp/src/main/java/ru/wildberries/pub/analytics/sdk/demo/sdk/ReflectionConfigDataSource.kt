@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import ru.wildberries.pub.analytics.WBAnalytics2ServiceLocator
 import ru.wildberries.pub.analytics.config.WBA2Config
+import ru.wildberries.pub.analytics.sdk.demo.core.DEMO_LOG_TAG
 import java.lang.reflect.Method
 
 /** Доступ к внутреннему ConfigRepository SDK через рефлексию: тонкая настройка вне публичного API. */
@@ -28,7 +29,7 @@ class ReflectionConfigDataSource(context: Context) {
 
             Triple(repo, updateMethod, sdkFlow)
         }.onFailure {
-            Log.e("WBA2", "Failed to initialize reflection config data source", it)
+            Log.e(DEMO_LOG_TAG, "Failed to initialize reflection config data source", it)
         }.getOrNull()
 
         configRepository = result?.first

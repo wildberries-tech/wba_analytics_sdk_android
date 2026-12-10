@@ -19,6 +19,9 @@ data object EndpointRoute
 data object DiagnosticsRoute
 
 @Serializable
+data object SplitterRoute
+
+@Serializable
 data object QaHubRoute
 
 @Serializable

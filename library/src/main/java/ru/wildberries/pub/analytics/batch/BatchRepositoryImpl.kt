@@ -17,7 +17,7 @@ import ru.wildberries.pub.analytics.device.MetadataCollector
 import ru.wildberries.pub.analytics.domain.ApiData
 import ru.wildberries.pub.analytics.domain.SendMode
 import ru.wildberries.pub.analytics.event.EventsRepository
-import ru.wildberries.pub.analytics.logError
+import ru.wildberries.pub.analytics.logFatal
 import ru.wildberries.pub.analytics.logWarn
 import ru.wildberries.pub.analytics.util.ContentLengthCountingStream
 import ru.wildberries.pub.analytics.util.toServerModel
@@ -127,7 +127,7 @@ internal class BatchRepositoryImpl(
     }
 
     private fun logOversizedEventRemoved(event: OversizedEvent) {
-        log.logError {
+        log.logFatal {
             error(Error("Oversized event removed from database"))
             detail("name", event.name)
             detail("size", event.size.toString())

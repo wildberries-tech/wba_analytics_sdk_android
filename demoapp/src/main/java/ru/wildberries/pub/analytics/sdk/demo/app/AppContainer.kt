@@ -7,10 +7,16 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import ru.wildberries.pub.analytics.WBAnalytics2Logger
+import ru.wildberries.pub.analytics.WBAnalytics2ServiceLocator
+import ru.wildberries.pub.analytics.device.WBDeviceInfoProvider
 import ru.wildberries.pub.analytics.sdk.demo.core.LogEntry
+import ru.wildberries.pub.analytics.sdk.demo.core.LoggerConfigEvents
+import ru.wildberries.pub.analytics.sdk.demo.core.RequestLog
 import ru.wildberries.pub.analytics.sdk.demo.core.RequestRecord
+import ru.wildberries.pub.analytics.sdk.demo.core.SdkLogger
 import ru.wildberries.pub.analytics.sdk.demo.events.BackgroundStateProviderImpl
-import ru.wildberries.pub.analytics.sdk.demo.events.PeriodicLogger
+import ru.wildberries.pub.analytics.sdk.demo.events.PeriodicEventSender
 import ru.wildberries.pub.analytics.sdk.demo.qa.PendingRunStore
 import ru.wildberries.pub.analytics.sdk.demo.qa.PrefsKeyValueStore
 import ru.wildberries.pub.analytics.sdk.demo.qa.ProcessRestarter
@@ -25,19 +31,28 @@ import ru.wildberries.pub.analytics.sdk.demo.qa.fallback.evaluateFallbackVerdict
 import ru.wildberries.pub.analytics.sdk.demo.qa.loss.LossController
 import ru.wildberries.pub.analytics.sdk.demo.qa.loss.LossScenario
 import ru.wildberries.pub.analytics.sdk.demo.qa.loss.evaluateLossVerdict
-import ru.wildberries.pub.analytics.sdk.demo.core.RequestLog
-import ru.wildberries.pub.analytics.sdk.demo.core.SdkLogger
 import ru.wildberries.pub.analytics.sdk.demo.sdk.AnalyticsRepository
 import ru.wildberries.pub.analytics.sdk.demo.sdk.AnalyticsRepositoryImpl
 import ru.wildberries.pub.analytics.sdk.demo.sdk.QueueStats
+import ru.wildberries.pub.analytics.sdk.demo.sdk.SdkCustomLoggerSwitch
 import ru.wildberries.pub.analytics.sdk.demo.sdk.SdkDatabaseInspector
 import ru.wildberries.pub.analytics.sdk.demo.sdk.pollQueue
+import ru.wildberries.pub.analytics.sdk.demo.splitter.PrefsSplitterFormStore
+import ru.wildberries.pub.analytics.sdk.demo.splitter.SplitterFormStore
+import ru.wildberries.pub.splitter.api.WBSplitter
+import ru.wildberries.pub.splitter.api.WBSplitterConfig
 
 /** Зависимости, которые живут дольше экрана. */
 class AppContainer(private val application: Application) {
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    val logger = SdkLogger()
+    /** Demo in-app log journal that also implements [WBAnalytics2Logger] for the custom-logger switch. */
+    val customLogger = SdkLogger()
+    val customLoggerSwitch = SdkCustomLoggerSwitch(customLogger)
+    /** Shared refresh signal: config apply/restore on one screen invalidates the effective level on another. */
+    val loggerConfigEvents = LoggerConfigEvents()
+    /** Default SDK logger from the service locator. */
+    val defaultLogger: WBAnalytics2Logger by lazy { WBAnalytics2ServiceLocator.getInstance(application).get() }
     val requestLog = RequestLog()
     val database = SdkDatabaseInspector(application)
     val repository: AnalyticsRepository by lazy { AnalyticsRepositoryImpl(application, requestLog) }
@@ -72,7 +87,15 @@ class AppContainer(private val application: Application) {
         scope = appScope,
     )
 
-    val periodicLogger by lazy { PeriodicLogger({ repository }, BackgroundStateProviderImpl(), appScope) }
+    val periodicEventSender by lazy { PeriodicEventSender({ repository }, BackgroundStateProviderImpl(), appScope) }
+
+    val splitterFormStore: SplitterFormStore = PrefsSplitterFormStore(application)
+
+    /** Resolved SDK device id; read-only QA hint, backed by the provider's cached prefs read. */
+    val deviceId: String by lazy { WBDeviceInfoProvider(application).getDeviceId().id }
+
+    fun createSplitter(config: WBSplitterConfig): WBSplitter =
+        WBSplitter(application, config, withSystemLogs = true)
 
     /** Продолжает прогон после перезапуска процесса; возвращает набор, на экран которого нужно вернуться. */
     fun resumePending(): QaSuite? {
@@ -99,7 +122,7 @@ class AppContainer(private val application: Application) {
     private fun tracker(
         suite: QaSuite,
         evaluate: (String, List<LogEntry>, List<RequestRecord>, Long) -> Verdict,
-    ) = RunTracker(suite, logger.entries, requestLog.requests, results, appScope, evaluate = evaluate)
+    ) = RunTracker(suite, customLogger.entries, requestLog.requests, results, appScope, evaluate = evaluate)
 }
 
 private const val RESULTS_PREFS = "qa_results"

@@ -32,7 +32,7 @@ internal class WBAnalytics2SenderService(
         log.logDebug { "Initializing WBAnalytics2SenderService" }
         val scope = coroutineScopeFactory.create(javaClass.simpleName)
         configRepository.config
-            .onEach { log.logDebug("WBA config: $it") }
+            .onEach { log.logDebug { "WBA config: $it" } }
             .flatMapLatest { config ->
                 delay(config.delays.initialDelay)
                 sendStrategyProvider.strategy
@@ -43,10 +43,12 @@ internal class WBAnalytics2SenderService(
                 diagnostics.report(
                     marker = DiagnosticMarker.SEND_LOOP_RESTARTED,
                     message = "Send loop failed, restart in $delay",
-                    attributes = mapOf(
-                        DiagnosticAttributes.EXCEPTION to cause.javaClass.name,
-                        DiagnosticAttributes.ATTEMPT to attempt.toString(),
-                    ),
+                    attributesProvider = {
+                        mapOf(
+                            DiagnosticAttributes.EXCEPTION to cause.javaClass.name,
+                            DiagnosticAttributes.ATTEMPT to attempt.toString(),
+                        )
+                    },
                     throwable = cause,
                 )
                 delay(delay)

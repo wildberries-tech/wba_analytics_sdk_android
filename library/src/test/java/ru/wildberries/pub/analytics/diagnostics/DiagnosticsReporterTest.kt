@@ -7,48 +7,81 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.Test
-import ru.wildberries.pub.analytics.WBAnalytics2Logger
+import ru.wildberries.pub.analytics.LogLevel
+import ru.wildberries.pub.analytics.utils.TestLogger
 
 internal class DiagnosticsReporterTest {
 
-    private val logger = RecordingLogger()
+    private val logger = TestLogger()
     private val reporter = DiagnosticsReporter(log = logger, sdkVersion = "9.9.9")
 
     @Test
-    fun errorMarkerGoesToLogErrorWithAttributesAndSdkVersion() {
-        val cause = IllegalStateException("disk is full")
+    fun markerLevelSelectsChannelAndShape() {
+        val fatalCause = IllegalStateException("disk is full")
+        reporter.report(DiagnosticMarker.QUEUE_EVICTION, "Evicted 6 events", { mapOf("removed" to "6") }, fatalCause)
+        reporter.report(DiagnosticMarker.INSERT_FAILED, "Event dropped: failed to store", throwable = IllegalStateException("x"))
 
-        reporter.report(DiagnosticMarker.QUEUE_EVICTION, "Evicted 6 events", mapOf("removed" to "6"), cause)
+        logger.fatals shouldHaveSize 2
+        val (fatalError, fatalDetails) = logger.fatals.first()
+        fatalError.message shouldBe "[wba_queue_eviction] Evicted 6 events"
+        fatalError.cause shouldBe fatalCause
+        fatalDetails shouldBe mapOf("removed" to "6", DiagnosticAttributes.SDK_VERSION to "9.9.9")
+        logger.errors.shouldBeEmpty()
+        logger.warns.shouldBeEmpty()
+
+        val errorCause = IllegalStateException("route switched")
+        reporter.report(DiagnosticMarker.ENDPOINT_FALLBACK, "Fell back", { mapOf("to" to "v2") }, errorCause)
 
         val (error, details) = logger.errors.single()
-        error.message shouldBe "[wba_queue_eviction] Evicted 6 events"
-        error.cause shouldBe cause
-        details shouldBe mapOf("removed" to "6", DiagnosticAttributes.SDK_VERSION to "9.9.9")
-        logger.warnings.shouldBeEmpty()
-    }
+        error.message shouldBe "[wba_endpoint_fallback] Fell back"
+        error.cause shouldBe errorCause
+        details shouldBe mapOf("to" to "v2", DiagnosticAttributes.SDK_VERSION to "9.9.9")
+        logger.fatals shouldHaveSize 2
 
-    @Test
-    fun warnMarkerGoesToLogWarnAsSingleLine() {
         reporter.report(
             DiagnosticMarker.SEND_FAILED,
             "Batch was not sent",
-            mapOf("code" to "500", "attempts" to "10"),
+            { mapOf("code" to "500", "attempts" to "10") },
             IllegalStateException("ignored for warn"),
         )
 
-        val message = logger.warnings.single()
-        message shouldBe "[wba_send_failed] Batch was not sent code=500, attempts=10, sdk_version=9.9.9"
-        logger.errors.shouldBeEmpty()
+        logger.warns.single() shouldBe
+            "[wba_send_failed] Batch was not sent code=500, attempts=10, sdk_version=9.9.9"
+        logger.errors shouldHaveSize 1
+        logger.fatals shouldHaveSize 2
+    }
+
+    @Test
+    fun levelGatesMarkers() {
+        val cases = mapOf(
+            LogLevel.OFF to emptyList<LogLevel>(),
+            LogLevel.FATAL to listOf(LogLevel.FATAL),
+            LogLevel.ERROR to listOf(LogLevel.FATAL, LogLevel.ERROR),
+            LogLevel.WARN to listOf(LogLevel.FATAL, LogLevel.ERROR, LogLevel.WARN),
+        )
+
+        for ((threshold, delivered) in cases) {
+            val gated = TestLogger(logLevel = threshold)
+            val gatedReporter = DiagnosticsReporter(log = gated, sdkVersion = "9.9.9")
+
+            gatedReporter.report(DiagnosticMarker.QUEUE_EVICTION, "evicted")
+            gatedReporter.report(DiagnosticMarker.ENDPOINT_FALLBACK, "fallback")
+            gatedReporter.report(DiagnosticMarker.SEND_FAILED, "failed")
+
+            gated.fatals shouldHaveSize delivered.count { it == LogLevel.FATAL }
+            gated.errors shouldHaveSize delivered.count { it == LogLevel.ERROR }
+            gated.warns shouldHaveSize delivered.count { it == LogLevel.WARN }
+        }
     }
 
     @Test
     fun markersHaveExpectedIdsAndLevels() {
         DiagnosticMarker.entries.associate { it.id to it.level } shouldBe mapOf(
-            "wba_queue_eviction" to DiagnosticMarker.Level.ERROR,
-            "wba_insert_failed" to DiagnosticMarker.Level.ERROR,
-            "wba_send_failed" to DiagnosticMarker.Level.WARN,
-            "wba_endpoint_fallback" to DiagnosticMarker.Level.ERROR,
-            "wba_send_loop_restarted" to DiagnosticMarker.Level.WARN,
+            "wba_queue_eviction" to LogLevel.FATAL,
+            "wba_insert_failed" to LogLevel.FATAL,
+            "wba_send_failed" to LogLevel.WARN,
+            "wba_endpoint_fallback" to LogLevel.ERROR,
+            "wba_send_loop_restarted" to LogLevel.WARN,
         )
     }
 
@@ -56,58 +89,66 @@ internal class DiagnosticsReporterTest {
     fun everyReportIsDelivered() {
         repeat(100) { reporter.report(DiagnosticMarker.QUEUE_EVICTION, "evicted") }
 
-        logger.errors shouldHaveSize 100
+        logger.fatals shouldHaveSize 100
     }
 
     @Test
     fun doesNotPropagateLoggerFailure() {
-        val reporter = DiagnosticsReporter(
-            log = object : RecordingLogger() {
+        val brokenReporter = DiagnosticsReporter(
+            log = object : TestLogger() {
                 override fun logError(e: Error, details: Map<String, String>) = error("broken logger")
+                override fun logFatal(e: Error, details: Map<String, String>) = error("broken logger")
                 override fun logWarn(message: String) = error("broken logger")
             },
             sdkVersion = "9.9.9",
         )
 
-        reporter.report(DiagnosticMarker.QUEUE_EVICTION, "evicted")
-        reporter.report(DiagnosticMarker.SEND_FAILED, "failed")
+        brokenReporter.report(DiagnosticMarker.QUEUE_EVICTION, "evicted")
+        brokenReporter.report(DiagnosticMarker.ENDPOINT_FALLBACK, "fallback")
+        brokenReporter.report(DiagnosticMarker.SEND_FAILED, "failed")
     }
 
     @Test
-    fun doesNothingWhenLoggerIsDisabled() {
-        val disabledLogger = object : RecordingLogger() {
-            override val isEnabled: Boolean = false
+    fun doesNotPropagateLoggerError() {
+        // A host logger may throw any Error; report() is not suspend, so it must swallow it too.
+        val brokenReporter = DiagnosticsReporter(
+            log = object : TestLogger() {
+                override fun logError(e: Error, details: Map<String, String>): Unit = throw AssertionError("broken logger")
+                override fun logFatal(e: Error, details: Map<String, String>): Unit = throw AssertionError("broken logger")
+                override fun logWarn(message: String): Unit = throw AssertionError("broken logger")
+            },
+            sdkVersion = "9.9.9",
+        )
+
+        brokenReporter.report(DiagnosticMarker.QUEUE_EVICTION, "evicted")
+        brokenReporter.report(DiagnosticMarker.ENDPOINT_FALLBACK, "fallback")
+        brokenReporter.report(DiagnosticMarker.SEND_FAILED, "failed")
+    }
+
+    @Test
+    fun lazyAttributesAreBuiltOnlyAfterTheLevelGate() {
+        var built = false
+        val attributesProvider: () -> Map<String, String> = {
+            built = true
+            mapOf("code" to "500")
         }
-        val reporter = DiagnosticsReporter(log = disabledLogger, sdkVersion = "9.9.9")
 
-        reporter.report(DiagnosticMarker.QUEUE_EVICTION, "evicted")
-        reporter.report(DiagnosticMarker.SEND_FAILED, "failed")
+        val gated = DiagnosticsReporter(log = TestLogger(logLevel = LogLevel.OFF), sdkVersion = "9.9.9")
+        gated.report(DiagnosticMarker.SEND_FAILED, "failed", attributesProvider = attributesProvider)
+        built shouldBe false
 
-        disabledLogger.errors.shouldBeEmpty()
-        disabledLogger.warnings.shouldBeEmpty()
+        reporter.report(DiagnosticMarker.SEND_FAILED, "failed", attributesProvider = attributesProvider)
+        built shouldBe true
+        logger.warns.single() shouldContain "code=500"
     }
 
     @Test
     fun sdkVersionAttributeIsNotOverriddenByCaller() {
-        reporter.report(DiagnosticMarker.QUEUE_EVICTION, "evicted", mapOf(DiagnosticAttributes.SDK_VERSION to "fake"))
-        reporter.report(DiagnosticMarker.SEND_FAILED, "failed", mapOf(DiagnosticAttributes.SDK_VERSION to "fake"))
+        reporter.report(DiagnosticMarker.QUEUE_EVICTION, "evicted", { mapOf(DiagnosticAttributes.SDK_VERSION to "fake") })
+        reporter.report(DiagnosticMarker.SEND_FAILED, "failed", { mapOf(DiagnosticAttributes.SDK_VERSION to "fake") })
 
-        logger.errors.single().second shouldContain (DiagnosticAttributes.SDK_VERSION to "9.9.9")
-        logger.warnings.single() shouldStartWith "[wba_send_failed] failed"
-        logger.warnings.single() shouldContain "sdk_version=9.9.9"
-    }
-
-    private open class RecordingLogger : WBAnalytics2Logger {
-        val errors = mutableListOf<Pair<Error, Map<String, String>>>()
-        val warnings = mutableListOf<String>()
-        override val isEnabled: Boolean = true
-        override fun logDebug(message: String) = Unit
-        override fun logException(e: Exception) = Unit
-        override fun logError(e: Error, details: Map<String, String>) {
-            errors += e to details
-        }
-        override fun logWarn(message: String) {
-            warnings += message
-        }
+        logger.fatals.single().second shouldContain (DiagnosticAttributes.SDK_VERSION to "9.9.9")
+        logger.warns.single() shouldStartWith "[wba_send_failed] failed"
+        logger.warns.single() shouldContain "sdk_version=9.9.9"
     }
 }

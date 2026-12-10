@@ -14,14 +14,12 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
-import ru.wildberries.pub.analytics.automatic.AutomaticEventsStrategy
 import ru.wildberries.pub.analytics.diagnostics.DiagnosticMarker
 import ru.wildberries.pub.analytics.diagnostics.DiagnosticsReporter
 import ru.wildberries.pub.analytics.event.EventsRepository
 import java.time.Clock
 import java.time.ZonedDateTime
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class WBAnalytics2InsertFailureTest {
@@ -43,7 +41,9 @@ internal class WBAnalytics2InsertFailureTest {
             diagnostics.report(
                 marker = DiagnosticMarker.INSERT_FAILED,
                 message = any(),
-                attributes = mapOf("name" to "begin_checkout", "exception" to IllegalStateException::class.java.name),
+                attributesProvider = match {
+                    it() == mapOf("name" to "begin_checkout", "exception" to IllegalStateException::class.java.name)
+                },
                 throwable = failure,
             )
         }
@@ -63,7 +63,7 @@ internal class WBAnalytics2InsertFailureTest {
             diagnostics.report(
                 marker = DiagnosticMarker.INSERT_FAILED,
                 message = any(),
-                attributes = any(),
+                attributesProvider = any(),
                 throwable = ofType<CancellationException>(),
             )
         }
@@ -97,7 +97,9 @@ internal class WBAnalytics2InsertFailureTest {
             diagnostics.report(
                 marker = DiagnosticMarker.INSERT_FAILED,
                 message = any(),
-                attributes = mapOf("name" to "event_0", "exception" to IllegalStateException::class.java.name),
+                attributesProvider = match {
+                    it() == mapOf("name" to "event_0", "exception" to IllegalStateException::class.java.name)
+                },
                 throwable = any(),
             )
         }
@@ -133,21 +135,13 @@ internal class WBAnalytics2InsertFailureTest {
         consumerScope: CoroutineScope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
     ): WBAnalytics2Impl {
         val zonedDateTime = ZonedDateTime.now()
-        return WBAnalytics2Impl(
-            apiUrlProvider = { "apiUrl" },
-            apiKey = "apiKey",
-            isCollectionEnabled = true,
-            clock = Clock.fixed(zonedDateTime.toInstant(), zonedDateTime.zone),
-            eventsRepository = repository,
-            sessionProvider = mockk(relaxed = true),
-            log = NoOpWBAnalytics2Logger,
+        return testWBAnalytics2Impl(
             coroutineScopeFactory = object : CoroutineScopeFactory {
                 override fun create(debugName: String) = consumerScope
             },
-            customHeadersRepository = mockk(relaxed = true),
-            enricherRegistry = EventEnricherRegistryImpl(NoOpWBAnalytics2Logger),
-            automaticEventsStrategy = AutomaticEventsStrategy.DoNotTrack,
-            commonParametersGate = CommonParametersGate(emptySet(), 5.seconds, NoOpWBAnalytics2Logger),
+            clock = Clock.fixed(zonedDateTime.toInstant(), zonedDateTime.zone),
+            eventsRepository = repository,
+            log = NoOpWBAnalytics2Logger,
             diagnostics = diagnostics,
         )
     }

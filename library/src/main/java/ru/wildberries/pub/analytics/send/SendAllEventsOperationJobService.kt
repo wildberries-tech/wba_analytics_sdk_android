@@ -8,6 +8,8 @@ import ru.wildberries.pub.analytics.CoroutineScopeFactory
 import ru.wildberries.pub.analytics.WBAnalytics2Logger
 import ru.wildberries.pub.analytics.WBAnalytics2ServiceLocator
 import ru.wildberries.pub.analytics.logDebug
+import ru.wildberries.pub.analytics.logError
+import ru.wildberries.pub.analytics.logException
 
 internal class SendAllEventsOperationJobService : JobService() {
 
@@ -26,10 +28,10 @@ internal class SendAllEventsOperationJobService : JobService() {
             } catch (exception: CancellationException) {
                 throw exception
             } catch (error: Error) {
-                log.logError(error, emptyMap())
+                log.logError { this.error(error) }
                 jobFinished(params, true)
             } catch (exception: Exception) {
-                log.logException(exception)
+                log.logException { exception }
                 jobFinished(params, true)
             }
         }

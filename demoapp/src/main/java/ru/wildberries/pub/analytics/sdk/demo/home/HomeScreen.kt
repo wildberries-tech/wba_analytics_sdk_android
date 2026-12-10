@@ -41,6 +41,7 @@ class HomeActions(
     val onEndpoint: () -> Unit,
     val onDiagnostics: () -> Unit,
     val onQa: () -> Unit,
+    val onSplitter: () -> Unit,
 )
 
 @Composable
@@ -74,6 +75,7 @@ fun HomeContent(state: HomeUiState, actions: HomeActions, onSendEvent: () -> Uni
                 Row {
                     TextButton(onClick = actions.onEvents) { Text(stringResource(R.string.home_link_events) + " ›") }
                     TextButton(onClick = actions.onConfig) { Text(stringResource(R.string.home_link_config) + " ›") }
+                    TextButton(onClick = actions.onSplitter) { Text(stringResource(R.string.home_link_splitter) + " ›") }
                 }
             }
             item {

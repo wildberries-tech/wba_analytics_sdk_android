@@ -36,4 +36,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "wbanalytics2android"
 include("library")
+include("deviceid")
+include("splitter")
 include("demoapp")

@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import ru.wildberries.pub.analytics.util.IdGenerator
+import ru.wildberries.pub.analytics.device.IdGenerator
 import ru.wildberries.pub.analytics.util.ProcessForegroundData
 import ru.wildberries.pub.analytics.util.ProcessForegroundDataProvider
 import java.util.UUID

@@ -2,7 +2,6 @@ package ru.wildberries.pub.analytics
 
 import io.kotest.core.spec.style.BehaviorSpec
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -10,11 +9,11 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonPrimitive
-import ru.wildberries.pub.analytics.automatic.AutomaticEventsStrategy
 import ru.wildberries.pub.analytics.event.EventsRepository
 import java.time.Clock
 import java.time.ZonedDateTime
 import kotlin.time.Duration.Companion.seconds
+import ru.wildberries.pub.analytics.utils.mockLogger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Suppress("Unused")
@@ -27,24 +26,15 @@ internal class WBAnalytics2RequiredCommonParametersTest : BehaviorSpec({
         class Fixture {
             val testScope = TestScope(UnconfinedTestDispatcher())
             val repository = mockk<EventsRepository>(relaxed = true)
-            val log = mockk<WBAnalytics2Logger>(relaxed = true).also {
-                every { it.isEnabled } returns true
-            }
-            val subject = WBAnalytics2Impl(
-                diagnostics = mockk(relaxed = true),
-                apiUrlProvider = { "apiUrl" },
-                apiKey = "apiKey",
-                isCollectionEnabled = true,
-                clock = clock,
-                eventsRepository = repository,
-                sessionProvider = mockk(relaxed = true),
-                log = log,
+            val log = mockLogger()
+            val subject = testWBAnalytics2Impl(
                 coroutineScopeFactory = object : CoroutineScopeFactory {
                     override fun create(debugName: String) = testScope
                 },
-                customHeadersRepository = mockk(relaxed = true),
+                clock = clock,
+                eventsRepository = repository,
+                log = log,
                 enricherRegistry = EventEnricherRegistryImpl(log),
-                automaticEventsStrategy = AutomaticEventsStrategy.DoNotTrack,
                 commonParametersGate = CommonParametersGate(
                     requiredKeys = setOf("client_id", "lang"),
                     timeout = 5.seconds,
@@ -175,21 +165,13 @@ internal class WBAnalytics2RequiredCommonParametersTest : BehaviorSpec({
     Given("WBAnalytics2Impl without required common parameters") {
         val testScope = TestScope(UnconfinedTestDispatcher())
         val repository = mockk<EventsRepository>(relaxed = true)
-        val subject = WBAnalytics2Impl(
-            diagnostics = mockk(relaxed = true),
-            apiUrlProvider = { "apiUrl" },
-            apiKey = "apiKey",
-            isCollectionEnabled = true,
-            clock = Clock.systemUTC(),
-            eventsRepository = repository,
-            sessionProvider = mockk(relaxed = true),
-            log = mockk(relaxed = true),
+        val subject = testWBAnalytics2Impl(
             coroutineScopeFactory = object : CoroutineScopeFactory {
                 override fun create(debugName: String) = testScope
             },
-            customHeadersRepository = mockk(relaxed = true),
+            eventsRepository = repository,
+            log = mockk(relaxed = true),
             enricherRegistry = EventEnricherRegistryImpl(mockk(relaxed = true)),
-            automaticEventsStrategy = AutomaticEventsStrategy.DoNotTrack,
             commonParametersGate = CommonParametersGate(
                 requiredKeys = emptySet(),
                 timeout = 5.seconds,

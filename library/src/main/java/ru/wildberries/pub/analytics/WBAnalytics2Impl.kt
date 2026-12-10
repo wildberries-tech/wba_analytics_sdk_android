@@ -139,17 +139,19 @@ internal class WBAnalytics2Impl(
         diagnostics.report(
             marker = DiagnosticMarker.INSERT_FAILED,
             message = "Event dropped: failed to store",
-            attributes = mapOf(
-                DiagnosticAttributes.EVENT_NAME to name,
-                DiagnosticAttributes.EXCEPTION to e.javaClass.name,
-            ),
+            attributesProvider = {
+                mapOf(
+                    DiagnosticAttributes.EVENT_NAME to name,
+                    DiagnosticAttributes.EXCEPTION to e.javaClass.name,
+                )
+            },
             throwable = e,
         )
     }
 
     private fun logOversizedEventDropped(name: String, size: Long) {
         if (reportedOversizedEvents.add(name)) {
-            log.logError {
+            log.logFatal {
                 error(Error("Event extras size exceeded $MAX_EVENT_EXTRAS_SIZE_IN_BYTES bytes"))
                 detail("name", name)
                 detail("size", size.toString())

@@ -21,7 +21,7 @@ import ru.wildberries.pub.analytics.sdk.demo.core.RequestRecord
 @OptIn(ExperimentalCoroutinesApi::class)
 class RunTracker(
     val suite: QaSuite,
-    entries: StateFlow<List<LogEntry>>,
+    entries: Flow<List<LogEntry>>,
     requests: StateFlow<List<RequestRecord>>,
     private val results: ResultStore,
     scope: CoroutineScope,

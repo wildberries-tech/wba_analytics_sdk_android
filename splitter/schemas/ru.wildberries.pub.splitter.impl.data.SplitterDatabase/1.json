@@ -1,0 +1,103 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "c40ad82c5d94071aa137928edeb045d3",
+    "entities": [
+      {
+        "tableName": "splitter_properties",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`apiKey` TEXT NOT NULL, `userId` TEXT NOT NULL, `wbUserId` TEXT NOT NULL, `abTestGroupType` TEXT NOT NULL, `key` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`apiKey`, `userId`, `wbUserId`, `abTestGroupType`, `key`))",
+        "fields": [
+          {
+            "fieldPath": "apiKey",
+            "columnName": "apiKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "userId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wbUserId",
+            "columnName": "wbUserId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "abTestGroupType",
+            "columnName": "abTestGroupType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "apiKey",
+            "userId",
+            "wbUserId",
+            "abTestGroupType",
+            "key"
+          ]
+        }
+      },
+      {
+        "tableName": "splitter_fetch_metadata",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`apiKey` TEXT NOT NULL, `userId` TEXT NOT NULL, `wbUserId` TEXT NOT NULL, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`apiKey`, `userId`, `wbUserId`))",
+        "fields": [
+          {
+            "fieldPath": "apiKey",
+            "columnName": "apiKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "userId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wbUserId",
+            "columnName": "wbUserId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fetchedAt",
+            "columnName": "fetchedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "apiKey",
+            "userId",
+            "wbUserId"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c40ad82c5d94071aa137928edeb045d3')"
+    ]
+  }
+}

@@ -50,7 +50,7 @@ internal class WBAnalytics2SenderServiceSupervisionTest {
             diagnostics.report(
                 marker = DiagnosticMarker.SEND_LOOP_RESTARTED,
                 message = any(),
-                attributes = any(),
+                attributesProvider = any(),
                 throwable = ofType<IllegalArgumentException>(),
             )
         }
@@ -103,7 +103,7 @@ internal class WBAnalytics2SenderServiceSupervisionTest {
             diagnostics.report(
                 marker = DiagnosticMarker.SEND_LOOP_RESTARTED,
                 message = any(),
-                attributes = any(),
+                attributesProvider = any(),
                 throwable = match<Throwable> { it is IllegalStateException && it.message == "Send strategy was cancelled unexpectedly" },
             )
         }

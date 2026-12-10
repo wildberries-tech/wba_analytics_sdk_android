@@ -18,6 +18,7 @@ dependencies {
     detektPlugins(libs.detekt.formatting)
 
     // PUBLIC API
+    api(project(":deviceid"))
     api(libs.kotlinx.serialization.json)
     api(libs.okhttp)
 
@@ -95,6 +96,9 @@ kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
         freeCompilerArgs.add("-Xexplicit-api=strict")
+        // `enable`: real JVM default methods plus `$DefaultImpls` bridges for pre-compiled hosts
+        // (the old `all-compatibility` mode under its previous name).
+        freeCompilerArgs.add("-jvm-default=enable")
     }
 }
 

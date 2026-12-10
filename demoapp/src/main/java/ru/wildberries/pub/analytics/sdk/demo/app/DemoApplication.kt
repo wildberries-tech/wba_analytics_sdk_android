@@ -2,7 +2,6 @@ package ru.wildberries.pub.analytics.sdk.demo.app
 
 import android.app.Application
 import ru.wildberries.pub.analytics.sdk.demo.qa.QaSuite
-import ru.wildberries.pub.analytics.wbAnalytics2CustomLogger
 
 class DemoApplication : Application() {
 
@@ -14,8 +13,8 @@ class DemoApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        wbAnalytics2CustomLogger = container.logger
-        container.periodicLogger
+        container.customLoggerSwitch.setEnabled(true)
+        container.periodicEventSender
         resumedSuite = container.resumePending()
     }
 

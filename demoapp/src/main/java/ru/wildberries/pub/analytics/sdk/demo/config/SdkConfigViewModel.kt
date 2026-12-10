@@ -4,30 +4,47 @@ import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import ru.wildberries.pub.analytics.LogLevel
 import ru.wildberries.pub.analytics.sdk.demo.R
+import ru.wildberries.pub.analytics.sdk.demo.core.DEFAULT_DEMO_LOG_LEVEL
+import ru.wildberries.pub.analytics.sdk.demo.core.DEMO_LOG_TAG
+import ru.wildberries.pub.analytics.sdk.demo.core.LoggerConfigEvents
+import ru.wildberries.pub.analytics.sdk.demo.core.SdkLogger
 import ru.wildberries.pub.analytics.sdk.demo.sdk.AnalyticsRepository
 import ru.wildberries.pub.analytics.sdk.demo.sdk.AnalyticsSdkConfig
+import ru.wildberries.pub.analytics.sdk.demo.sdk.CustomLoggerSwitch
 
 /** Конфиг SDK: правки копятся в форме и применяются только кнопкой. */
-class SdkConfigViewModel(private val repository: AnalyticsRepository) : ViewModel() {
+class SdkConfigViewModel(
+    private val repository: AnalyticsRepository,
+    private val logger: SdkLogger,
+    private val customLoggerSwitch: CustomLoggerSwitch,
+    private val configEvents: LoggerConfigEvents = LoggerConfigEvents(),
+) : ViewModel() {
 
     private var applied: AnalyticsSdkConfig? = repository.sdkConfig
-    private val _state = MutableStateFlow(applied.toUiState())
+    private val _state = MutableStateFlow(applied.toUiState(logger.logStrategy.logLevel, customLoggerSwitch.enabledFlow.value))
     val state: StateFlow<SdkConfigUiState> = _state.asStateFlow()
 
     init {
         repository.sdkConfigFlow
             .onEach { config ->
                 if (config == applied) return@onEach
-                val isUntouched = _state.value.toConfig() == applied
+                val current = _state.value
+                val isUntouched = !current.hasPendingFormEdits()
                 applied = config
-                if (isUntouched) _state.value = config.toUiState() else update { it }
+                val base = if (isUntouched) {
+                    config.toUiState(logger.logStrategy.logLevel, current.isExternalLoggerEnabled)
+                } else {
+                    current
+                }
+                _state.value = base.withApplyState()
             }
             .launchIn(viewModelScope)
     }
@@ -40,36 +57,65 @@ class SdkConfigViewModel(private val repository: AnalyticsRepository) : ViewMode
 
     fun onRetriesChanged(enabled: Boolean) = update { it.copy(isRetryEnabled = enabled) }
 
+    fun onLogLevelChanged(level: LogLevel) = update { it.copy(logLevel = level) }
+
+    fun onExternalLoggerChanged(enabled: Boolean) = update { it.copy(isExternalLoggerEnabled = enabled) }
+
     fun onApply() {
-        val config = _state.value.toConfig()?.takeIf { _state.value.canApply } ?: return
-        repository.updateSdkConfig(config)
-            .onSuccess {
-                applied = config
-                update { it.copy(message = R.string.config_applied) }
-            }
-            .onFailure { e ->
-                Log.e(TAG, "Failed to update config", e)
+        val current = _state.value
+        if (!current.canApply) return
+        val config = current.toConfig() ?: return
+        val configChanged = config != applied
+        if (configChanged) {
+            val result = repository.updateSdkConfig(config)
+            result.onFailure { e ->
+                Log.e(DEMO_LOG_TAG, "Failed to update config", e)
                 update { it.copy(message = R.string.error_config_update_failed) }
+                return
             }
+            applied = config
+        }
+        if (current.isExternalLoggerEnabled != customLoggerSwitch.enabledFlow.value) {
+            customLoggerSwitch.setEnabled(current.isExternalLoggerEnabled)
+        }
+        if (current.isExternalLoggerEnabled) {
+            logger.setLogLevel(current.logLevel)
+        }
+        configEvents.notifyChanged()
+        update { it.copy(message = R.string.config_applied) }
     }
 
     fun onRestoreDefaults() {
         repository.resetToDefaults()
         applied = repository.sdkConfig
-        _state.value = applied.toUiState()
+        logger.setLogLevel(DEFAULT_DEMO_LOG_LEVEL)
+        customLoggerSwitch.setEnabled(true)
+        configEvents.notifyChanged()
+        _state.value = applied.toUiState(DEFAULT_DEMO_LOG_LEVEL, isExternalLoggerEnabled = true).withApplyState()
     }
 
     fun onMessageShown() = _state.update { it.copy(message = null) }
 
-    private fun update(block: (SdkConfigUiState) -> SdkConfigUiState) = _state.update { state ->
-        block(state).let { it.copy(canApply = it.fields.values.none(FieldState::isError) && it.toConfig() != applied) }
-    }
+    private fun update(block: (SdkConfigUiState) -> SdkConfigUiState) = _state.update { block(it).withApplyState() }
+
+    /** Dirty rule shared by the external-emission path and the form-update path. */
+    private fun SdkConfigUiState.hasPendingChanges(): Boolean =
+        hasPendingFormEdits() || isExternalLoggerEnabled != customLoggerSwitch.enabledFlow.value
+
+    /** Form edits only: fields differ from the applied config, or the level differs while it is editable. */
+    private fun SdkConfigUiState.hasPendingFormEdits(): Boolean =
+        toConfig() != applied || (isExternalLoggerEnabled && logLevel != logger.logStrategy.logLevel)
+
+    private fun SdkConfigUiState.withApplyState(): SdkConfigUiState =
+        copy(canApply = fields.values.none(FieldState::isError) && hasPendingChanges())
 }
 
 data class SdkConfigUiState(
     val isAvailable: Boolean,
     val fields: Map<ConfigField, FieldState> = emptyMap(),
     val isRetryEnabled: Boolean = true,
+    val isExternalLoggerEnabled: Boolean = true,
+    val logLevel: LogLevel = DEFAULT_DEMO_LOG_LEVEL,
     val canApply: Boolean = false,
     @StringRes val message: Int? = null,
 )
@@ -88,8 +134,13 @@ enum class ConfigField(@StringRes val label: Int, val range: IntRange) {
     MAX_EVENTS_IN_CACHE(R.string.label_max_events_in_cache, InputValidator.MIN_CACHE_EVENTS..InputValidator.MAX_CACHE_EVENTS),
 }
 
-private fun AnalyticsSdkConfig?.toUiState(): SdkConfigUiState {
-    if (this == null) return SdkConfigUiState(isAvailable = false)
+private fun AnalyticsSdkConfig?.toUiState(
+    logLevel: LogLevel,
+    isExternalLoggerEnabled: Boolean,
+): SdkConfigUiState {
+    if (this == null) {
+        return SdkConfigUiState(isAvailable = false, isExternalLoggerEnabled = isExternalLoggerEnabled, logLevel = logLevel)
+    }
     val values = mapOf(
         ConfigField.MAX_EVENTS_IN_BATCH to maxEventsInBatch,
         ConfigField.MAX_BATCH_SIZE to maxBatchSizeInBytes,
@@ -102,6 +153,8 @@ private fun AnalyticsSdkConfig?.toUiState(): SdkConfigUiState {
         isAvailable = true,
         fields = values.mapValues { (_, value) -> FieldState(value.toString()) },
         isRetryEnabled = isRetryEnabled,
+        isExternalLoggerEnabled = isExternalLoggerEnabled,
+        logLevel = logLevel,
     )
 }
 
@@ -118,5 +171,4 @@ private fun SdkConfigUiState.toConfig(): AnalyticsSdkConfig? {
     )
 }
 
-private const val TAG = "WBA2"
 private const val MAX_DIGITS = 9

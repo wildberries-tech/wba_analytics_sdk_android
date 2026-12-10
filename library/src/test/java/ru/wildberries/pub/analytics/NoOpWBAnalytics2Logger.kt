@@ -1,7 +1,7 @@
 package ru.wildberries.pub.analytics
 
 internal object NoOpWBAnalytics2Logger : WBAnalytics2Logger {
-    override val isEnabled: Boolean = true
+    override val logStrategy: LogStrategy = LogStrategy(LogLevel.OFF)
 
     override fun logDebug(message: String) = Unit
 

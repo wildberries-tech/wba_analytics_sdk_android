@@ -18,12 +18,13 @@ import ru.wildberries.pub.analytics.db.WBAnalytics2DatabaseFactory
 import ru.wildberries.pub.analytics.device.AdIdProvider
 import ru.wildberries.pub.analytics.device.DeviceHardwareInfoProvider
 import ru.wildberries.pub.analytics.device.DeviceHardwareInfoProviderImpl
+import ru.wildberries.pub.analytics.device.IdGenerator
 import ru.wildberries.pub.analytics.device.IpcServiceConfig
 import ru.wildberries.pub.analytics.device.MetadataCollector
+import ru.wildberries.pub.analytics.device.RandomIdGenerator
 import ru.wildberries.pub.analytics.device.SystemLocaleProvider
 import ru.wildberries.pub.analytics.device.SystemLocaleProviderImpl
 import ru.wildberries.pub.analytics.device.WBDeviceInfoProvider
-import ru.wildberries.pub.analytics.device.WBDeviceInfoProviderImpl
 import ru.wildberries.pub.analytics.device.WBMarketingModelProvider
 import ru.wildberries.pub.analytics.device.WBMarketingModelProviderImpl
 import ru.wildberries.pub.analytics.diagnostics.DiagnosticsReporter
@@ -46,9 +47,7 @@ import ru.wildberries.pub.analytics.session.SessionProviderImpl
 import ru.wildberries.pub.analytics.transport.CustomHeadersRepository
 import ru.wildberries.pub.analytics.transport.CustomHeadersRepositoryImpl
 import ru.wildberries.pub.analytics.util.DynamicSystemClock
-import ru.wildberries.pub.analytics.util.IdGenerator
 import ru.wildberries.pub.analytics.util.ProcessForegroundDataProvider
-import ru.wildberries.pub.analytics.util.RandomIdGenerator
 import java.time.Clock
 import kotlin.concurrent.Volatile
 
@@ -93,10 +92,8 @@ private fun buildInstance(context: Context): WBAnalytics2ServiceLocator = Builde
     }
 
     bind<WBDeviceInfoProvider> {
-        WBDeviceInfoProviderImpl(
-            context = it.get(),
-            idGenerator = it.get(),
-        )
+        // Process-wide singleton from :deviceid; one isUserNew answer for the whole process.
+        WBDeviceInfoProvider(context = it.get())
     }
     bind<WBMarketingModelProvider> {
         WBMarketingModelProviderImpl(

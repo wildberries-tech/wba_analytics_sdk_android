@@ -14,6 +14,7 @@ import ru.wildberries.pub.analytics.config.WBA2Config
 import ru.wildberries.pub.analytics.event.EventsRepository
 import ru.wildberries.pub.analytics.logDebug
 import ru.wildberries.pub.analytics.logError
+import ru.wildberries.pub.analytics.logException
 import ru.wildberries.pub.analytics.network.NetworkAvailabilitySource
 import ru.wildberries.pub.analytics.domain.SendMode
 import kotlin.coroutines.cancellation.CancellationException
@@ -76,9 +77,7 @@ internal class ImmediateSendStrategy(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (log.isEnabled) {
-                    log.logException(e)
-                }
+                log.logException { e }
                 delay(errorDelay(config, ++failedAttempts))
             } catch (e: OutOfMemoryError) {
                 log.logError {
